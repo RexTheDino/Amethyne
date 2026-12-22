@@ -52,7 +52,7 @@ float morphOpCalculator(morphOperations morphOp, float valToModify, float previo
 float modOpCalculator(modOperations modOp, float valToModify){
     switch(modOp){
         case modOperations::recp:
-            return metal::fast::divide(1.0f, valToModify);
+            return metal::fast::divide(1.0f, abs(valToModify) < 0.0001 ? 0.0001 : valToModify);//if val to modify is 0 there is a division by 0 risk so divide by epsilon
             break;
         case modOperations::square:
             return (valToModify*valToModify);
@@ -104,7 +104,7 @@ kernel void syntheticsPreprocesser(device const MtdtStruct* metadata [[buffer(0)
         //(group_id*2)+1 points to an odd slot corresponding to the respective position of the addons it gathered.
         //so if it grabbed the 5th (counting from 0, so in reality its 6th set of addons) set of addons being group_id == 5, and the number of points as a multile of 64 was 3, and it was simd_id 4, then the slot it writes back to would be ((5*2)+1) * (64*3) +4 == 2116
         //which is right. the slot it grabs is 11. odd slots are to be overwritten with synth processing results for subsequent relationship testing. 1, 3, 5, 7, 9, 11-- 11 is the SIXTH slot, which is correct, since counting up from 0.
-        data[(((group_id*2)+1) *  64* pointsPerVarAsMultipleOfSixtyFour)+ simd_id + (64*h)] = calculatedVal;
+        data[(((group_id*2)+1) *  64* pointsPerVarAsMultipleOfSixtyFour)+ simd_id + (64*h)] = clamp(calculatedVal, -1e15f, 1e15f);
     }
 }
     

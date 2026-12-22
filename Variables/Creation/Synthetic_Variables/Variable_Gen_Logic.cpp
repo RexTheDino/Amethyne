@@ -45,6 +45,11 @@ std::string synthVar::returnName() const{return program_name;}
 
 domain synthVar::returnRange() const{if(rangeOfSynth.has_value()){return rangeOfSynth.value();}else{throw std::runtime_error("Synthetic variable did not have range defined when it was requested!");}}
 
+void synthVar::updateRange(domain updatedRange, synthVar::RangeUpdatePasskey managerPasskey) {
+    rangeOfSynth = updatedRange;
+}
+
+
 
     
 

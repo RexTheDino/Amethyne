@@ -16,8 +16,10 @@ class NUCLEUS{
 public:
     cold_Storage coldStorage;
     Transfer_Manager TransferManager;
+    TAG_ASSIGNER tagAssigner;
     TESTING_GROUND testingGround;
     LOGS_MANAGER logsManager;
     Expression_Storage ExpressionStorage;
     
 };inline NUCLEUS Nucleus;
+const NUCLEUS blankNucleusCopy = Nucleus;

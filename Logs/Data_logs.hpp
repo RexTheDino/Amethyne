@@ -60,11 +60,13 @@ class LOGS_MANAGER{
     
     std::unordered_map<std::string, tracker> trackerMap;//only contains trackers for action/metric variables! stores by program_name
     std::unordered_map<uint16_t, syntheticTracker> syntheticTrackerMap;//[tag, tracker]
+    std::unordered_map<std::string, tracker> goalTrackerMap;//identified by program name and contains data for listed GOALS!!!
     
 public:
     //routed through transfer manager to first update cold storage
     void addDataTracker(std::string nameOfTrackedVariable);
     void addSyntheticTracker(uint16_t linkedTag, std::span<float> dataToinitializeWith);
+    void addGoalTracker(std::string progNameOfGoal);
     //also routed through transfer manager to convert different types of data into their appropriate float counterparts
     void logDat(std::span<progNameAndDat> varNamesAndData);//logs a new data point for ALL trackers, even ones not listed. whats not listed defaults to the previous value.
     //static void logSyntheticData(std::span<synthDataUpdateInfo> dataUpdateMtdt);

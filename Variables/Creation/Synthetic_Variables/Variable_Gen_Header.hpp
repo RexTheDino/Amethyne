@@ -76,6 +76,9 @@ class synthVar{//extremely barebones, intentionally so.
     //cant have domain becuase it violates the varibale only knowing info about itself that belongs in heirarchial storage.
     std::optional<domain> rangeOfSynth;//to be initialized after its transferred but only once! (by synthVarManager when it adds it and differentiates the expression to find min/max values)
 public:
+    class RangeUpdatePasskey{friend class cold_Storage; RangeUpdatePasskey() = default;};
+    void updateRange(domain updatedRange, RangeUpdatePasskey managerPasskey);
+    
     synthVar(uint16_t derTag, std::span<permanentSynthAddon> linkedAddons, std::string assigned_prog_name);
     const uint16_t returnTag();
     std::span<const permanentSynthAddon> returnLinkedAddons() const;

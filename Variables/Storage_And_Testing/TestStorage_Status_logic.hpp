@@ -38,8 +38,7 @@ enum class testingGroundAnalyzingStatus{
     empty,
     variableDataInTestSlots,//still odd indexes even tho it doesnt matter
     initializedMetadata,//generate tags and write to metal
-    running,
-    FINISHED_RELATION_ESTIMATION,
+    dispatchedRelationEstimation,
     resultsCopiedBackToStorage,
     solidified,//aka tags converted back to real tgas.
     counter
@@ -110,12 +109,20 @@ public:
             static std::span<float> returnPointsCorrespondingToTag(uint16_t synthTestTag, testingGroundPasskey passkey);
         };
         class analyzationUpdaters{
-            static void copyVariableDataIntoTestSlots(std::vector<subcommands>& subcommandsVec);
-            static void initializeRelationEstimationMetadata(std::vector<subcommands>& subcommandsVec);
-            static void dispatchMetal(std::vector<subcommands>& subcommandsVec);
-            static void queryRelationEstimationStatus();
-            static void copyResultsBackToStorage(std::vector<subcommands>& subcommandsVec);
-            static void clearStorage(std::vector<subcommands>& subcommandsVec);
+            friend struct exploringTestingGround_Tester;
+            
+            struct analyzationReference{
+                std::span<float> spanOfTestDat;
+                std::vector<uint16_t> authentic_testTagPairs;
+            };
+            
+            static void copyVariableDataIntoTestSlots(std::vector<subcommands>& subcommandsVec, analyzationReference& referenceData);
+            static void initializeRelationEstimationMetadata(std::vector<subcommands>& subcommandsVec, analyzationReference& referenceData);
+            static void dispatchRelationEstimation(std::vector<subcommands>& subcommandsVec, analyzationReference& referenceData);
+            static void copyResultsBackToStorage(std::vector<subcommands>& subcommandsVec, analyzationReference& referenceData);
+            static void convertTestTagResultsToAuthenticTaggedResults();//convert the dset results to have real tags since they are currently filled with test tags.
+            
+            //static void clearStorage(std::vector<subcommands>& subcommandsVec);//-- dont need this since the first function should automatically clear everything
         };
         
         static void queryMetalStatus();

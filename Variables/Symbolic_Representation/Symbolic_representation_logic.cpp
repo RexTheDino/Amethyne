@@ -69,3 +69,44 @@ SymEngine::RCP<const SymEngine::Basic> synthetic_parser::synthParser(uint16_t ta
     RCP<const Basic> dummyResult;
     return dummyResult;
 }
+
+using namespace SymEngine;
+
+RCP<const Basic> synthetic_parser::synthParser(std::vector<synthVarAddon> synths){
+    RCP<const Basic> resultExpr = real_double(0.0);
+    for(int count = 0;const auto& derAddon : synths){
+        RCP<const Basic> workExpr = symbol(varNameReturn(derAddon.returnTag()));
+        switch (derAddon.returnModOp()) {
+            case modOps::recp:
+                workExpr = div(real_double(1.0), workExpr);
+                break;
+            case modOps::square:
+                workExpr = mul(workExpr, workExpr);
+                break;
+            case modOps::none:
+                break;
+            default:
+                throw std::runtime_error("Permanent synthetic addon contains an invalid enum value!!!");
+                break;
+        }
+        if(count != 0){
+            switch (derAddon.returnMorphOp()) {
+                case morphOps::add:
+                    workExpr = add(workExpr, resultExpr);
+                    break;
+                case morphOps::subtract:
+                    workExpr = sub(workExpr, resultExpr);
+                    break;
+                case morphOps::multiply:
+                    workExpr = mul(workExpr, resultExpr);
+                    break;
+                default:
+                    throw std::runtime_error("Permanent synthetic addon contains an invalid enum value!");
+                    break;
+            }
+        }
+        resultExpr = workExpr;
+        count++;
+    }
+    return resultExpr;
+}

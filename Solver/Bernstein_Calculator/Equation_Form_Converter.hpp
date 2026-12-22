@@ -15,6 +15,7 @@
 
 #include "Var_Storage.hpp"
 #include <symengine/visitor.h>
+#include "Metadata.h"
 #include "Dispatcher.hpp"
 
 
@@ -31,11 +32,14 @@ struct varDegreesAndCoefficient{//degrees and coefficient given a certain term o
 };
 
 struct InfoBytes{//mirrors struct found in metal
+    unsigned char dimensionsOneThruFour = 0; unsigned char dimensionsFourThruEight = 0;
+    unsigned char degreesOneThruFour = 0; unsigned char degreesFourThruEight = 0;
+    float coefficient = 0.0f;
     //change whats below so infobytes has 0 padding and consists of purely 4 chars followed by a float.
-    MetalMatriceDimensionsFormat matriceDimensions;
-    varDegreesAndCoefficient CoefficientAndVariableDegrees;
+    //MetalMatriceDimensionsFormat matriceDimensions;
+    //varDegreesAndCoefficient CoefficientAndVariableDegrees;
     InfoBytes(MetalMatriceDimensionsFormat derDimensions, varDegreesAndCoefficient termByTermInfo);
-    InfoBytes() = default;
+    InfoBytes();
 };
 /*struct InfoBytesAndN_Choose_R{//what metal actually needs
     InfoBytes the_infoBytes;
@@ -76,41 +80,41 @@ class BernsteinDataConverter{
         static uint8_t returnSymbolIndice(decltype(SymEngine::free_symbols(std::declval<const SymEngine::Basic>())) &freed_symbols, SymEngine::RCP<const SymEngine::Basic> &derSymbol, std::vector<symbolAndIndex>* ptrToVector);
         
         
-        static void writeSymbolIndexesIntoVector(SymEngine::RCP<const SymEngine::Basic> expr, std::vector<symbolAndIndex>* ptrToVector);
+        static void writeSymbolIndexesIntoVector(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex>* ptrToVector);
         class NodeLogic{
             friend class helperFuncs;
                 //returns the degree of symbols and the coefficient in a single mult node given a reference to symbol_index vec
-                static void multNodeLogic(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex>* ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols);
+                static void multNodeLogic(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex>* ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols);
                 
-                static void Sym_or_PowNodeLogic(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex>* ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols);
+                static void Sym_or_PowNodeLogic(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex>* ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols);
         
         public:
-                static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedExpression(SymEngine::RCP<const SymEngine::Basic> &expr);
+                static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedExpression(const SymEngine::RCP<const SymEngine::Basic> &expr);
         private:
                             //given a symbol, returns the same symbol but adjusted for with its domain to [0,1]
-                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedSymbol(SymEngine::RCP<const SymEngine::Basic> &symbol);
-                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedPow_Or_SymNode(SymEngine::RCP<const SymEngine::Basic> &expr);//returns the expression but with symbols converted to [0,1] domain
-                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedMultNode(SymEngine::RCP<const SymEngine::Basic> &expr);
+                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedSymbol(const SymEngine::RCP<const SymEngine::Basic> &symbol);
+                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedPow_Or_SymNode(const SymEngine::RCP<const SymEngine::Basic> &expr);//returns the expression but with symbols converted to [0,1] domain
+                            static SymEngine::RCP<const SymEngine::Basic> returnBernsteinAdjustedMultNode(const SymEngine::RCP<const SymEngine::Basic> &expr);
             
         };
     //writes the term degrees and coefficients of the given expression into the provided vector
-    static void writePerTermSymbolDegreesAndCoefficientsIntoVector(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<perTermCoefficientAndSymbolDegrees>* ptrToVector);
+    static void writePerTermSymbolDegreesAndCoefficientsIntoVector(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<perTermCoefficientAndSymbolDegrees>* ptrToVector);
     };
             //converts a given expression to the compressed bit format of the dimensions required for metal to calculate terms
             static matriceDimensionsAndTheirProduct convertDimensionsOfExpr(const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& ptrToPolynomialInfoVector);
             //converts a given expression's term to the term degrees and coefficient format and fills a vector with the info
-            static void convertDegreesAndCoefficientOfExprGivenTerm(SymEngine::RCP<const SymEngine::Basic> &ProvidedExpr, const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& polynomialInfoArray,  std::vector<varDegreesAndCoefficient>* vectorToWriteInto);
+            static void convertDegreesAndCoefficientOfExprGivenTerm(const SymEngine::RCP<const SymEngine::Basic> &ProvidedExpr, const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& polynomialInfoArray,  std::vector<varDegreesAndCoefficient>* vectorToWriteInto);
     
     
     
     //it writes results to a local vector after which memcpy should be done to transfer to metal buffer
     //writes a InfoBytes vector (what the kernel needs to know) hwhen you give it the expression corresponding to terms
     //returns the PRODUCT OF THE DIMENSIONS OF THE MATRICE
-    static int calculateInfoBytes(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<InfoBytes>* vectorToWriteTo);
+    static int calculateInfoBytes(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<InfoBytes>* vectorToWriteTo);
     
 public:
     //returns the PRODUCT OF THE DIMENSIONS OF THE MATRICE
-    static int processExpressionForBernsteinCoefficientsCalculation(SymEngine::RCP<const SymEngine::Basic> &expression, std::vector<InfoBytes>* ptrToInfoByteBuffer);
+    static int processExpressionForBernsteinCoefficientsCalculation(const SymEngine::RCP<const SymEngine::Basic> &expression, std::vector<InfoBytes>* ptrToInfoByteBuffer);
 };
 
 
@@ -123,10 +127,12 @@ enum class bernsteinCoeffCalculationStatus{
 
 struct bernsteinCoeffsReferenceData{
     std::vector<subcommands> subcommandsVec;
-    uint32_t productOfAllDimensions;//for the number of threadgroups
-    uint16_t numTerms;//the number of total terms in the polynomial being calculated for.
-    domain* writeBackValsTo = nullptr;//to be filled by the public func. this is the space that the caller wants to record the domain results in.
-    std::vector<InfoBytes> metalInfVec;
+    std::vector<uint32_t> productOfAllDimensions;//for the number of threadgroups. each eleement contains the product of all dimensions for hte polynomial corresponding to that element.
+    std::vector<uint16_t> numTerms;//the number of total terms in the polynomial being calculated for. each eleemtn in the vector corresponds to a different polynomial.
+    std::vector<domain>* writeBackValsTo = nullptr;//to be filled by the public func. this is the space that the caller wants to record the domain results in.
+    
+    //THE INFO VEC CONTAINS IN THE FORMAT METAL REQUIRES THE SPAN OF THE INFOBYTE DATA PADDED TO THE KERNEL ALIGENEMENT REQUIREMENTS!
+    std::vector<std::array<InfoBytes, BernsteinCalculationMetadata::maxNumberOfTerms>> metalInfVec;
     void(*funcToCallbackAferResult)();
 };
 
@@ -137,10 +143,10 @@ private:
     bernsteinCoeffCalculationStatus bernCoeffStatus = bernsteinCoeffCalculationStatus::unprimed;
     static inline bernsteinCoeffsReferenceData refDat;
     
-    void calculateAndWriteInfoBytes(SymEngine::RCP<const SymEngine::Basic>& expr, std::vector<subcommands>& subcommandsVec);
-    void bindCalculationAndMAXMIN_FINDER_kernels(std::vector<subcommands>& subcommandsVec);
-    void dispatchResultCopyCommand(std::vector<subcommands>& subcommandsVec);//also dispatches command to copy back into result variable
+    void calculateAndWriteInfoBytes(const SymEngine::vec_basic& expressions);
+    void bindCalculationAndMAXMIN_FINDER_kernels();
+    void dispatchResultCopyCommand();//also dispatches command to copy back into result variable
     
 public:
-    void findMaxAndMinBernsteinCoeffs(SymEngine::RCP<const SymEngine::Basic>& expr, domain* writeBackResultsTo, void(*funcToCallbackAferResult)());
+    void findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<domain>* writeBackResultsTo, void(*funcToCallbackAferResult)());
 };

@@ -24,8 +24,8 @@ public:
     static std::string varNameReturn(uint16_t tag);//names a var given a tag. if name already exists returns that.
     //give it a variable and it returns the expression for it
     static SymEngine::RCP<const SymEngine::Basic> synthParser(uint16_t tag);
-    //returns an expression given a vector of the permanent addons
-    static SymEngine::RCP<const SymEngine::Basic> synthParser(std::vector<permanentSynthAddon> synths);
+    //returns an expression given a vector of the synthetic addons
+    static SymEngine::RCP<const SymEngine::Basic> synthParser(std::vector<synthVarAddon> synths);
 };
 
 //source of truth for expressions and heirarchy between variables!! however, cannot modify the variables itself.

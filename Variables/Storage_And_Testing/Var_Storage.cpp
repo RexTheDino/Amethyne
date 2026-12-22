@@ -17,7 +17,7 @@
 #include "TestStorage_Status_logic.hpp"
 #include "Initialization_Data_header.hpp"
 #include "Nucleus.hpp"
-
+#include "Equation_Form_Converter.hpp"
 
 using namespace std;
 
@@ -30,28 +30,28 @@ std::span<const Dataset> TESTING_GROUND::returnSpanOfDatasets(passkeyForDatasetT
     return resultSpan;
 }
 
-//testing results with eachs truct containign the datasets related to a single variable thats the y-tag
+//testing results with eachs truct containign the datasets related to a single variable thats the x-tag
 std::vector<testGroundResultReturn> TESTING_GROUND::returnTestingResults(passkeyForDatasetTransfer transferPasskey){
     
     auto& resultsvec = Nucleus.testingGround.Data.results;
-    std::unordered_map<uint16_t, uint16_t> unique_yTags;//records all the unique y-tags in the results vec
+    std::unordered_map<uint16_t, uint16_t> unique_xTags;//records all the unique x-tags in the results vec
     for(int j = 0; j < resultsvec.size(); j++){
         assert(static_cast<uint16_t>(resultsvec[j].returnRelation()) < static_cast<uint16_t>(RelationshipType::sentinel));//no illegal vals
         if(resultsvec[j].returnRelation() != RelationshipType::null){
-            //if the y-tag was a synth then the y-tag is the tag that relates hte synth's position in the batch it was created.
-            unique_yTags.try_emplace(resultsvec[j].returnYtag(), resultsvec[j].returnXtag());//stores y-tag, x-tag.
+            //if the x-tag was a synth then the x-tag is the tag that relates hte synth's position in the batch it was created.
+            unique_xTags.try_emplace(resultsvec[j].returnXtag(), resultsvec[j].returnYtag());//stores x-tag, y-tag.
         }
     }
     std::vector<testGroundResultReturn> returnVec; returnVec.reserve(resultsvec.size());
-    for(const auto& [key, value]: unique_yTags){
+    for(const auto& [key, value]: unique_xTags){
         testGroundResultReturn resultStruct;
-        auto spanOfCorrespondingDatasets = return_req_relationTag_related_datasets(key);//dSets related to y-tag
+        auto spanOfCorrespondingDatasets = return_req_relationTag_related_datasets(key, false);//dSets related to x-tag
         resultStruct.datasetsCorrespondingToVar = spanOfCorrespondingDatasets;
-        resultStruct.tagOfVar = key;
+        resultStruct.tagOfVar = key;//if the testing ground was in exploring mode the tag is the synth's position n the batch it was amde i believe else it is the real tag of the authentic used for the relationships.
         
         auto addonsPasskey = statusUpdaters::ExplorationUpdaters::testingGroundPasskey();
         auto potentialSynthAddons = statusUpdaters::ExplorationUpdaters::returnAddonsCorrespondingToTag(key, addonsPasskey);
-        if(!potentialSynthAddons.empty()){//if not empty then the y-tag is a test synthetic!
+        if(!potentialSynthAddons.empty()){//if not empty then the x-tag is a test synthetic!
             std::span<const synthVarAddon> correspondingAddons = potentialSynthAddons;
             resultStruct.correspondingAddons = correspondingAddons;
             
@@ -118,8 +118,8 @@ RelationshipType TESTING_GROUND::return_relation_of_dSet(uint16_t indexOfDset){
 
 
 variableCategory cold_Storage::returnVarType_givenTag(uint16_t tag){
-    int tagMod3 = tag%3;
-    switch (tagMod3) {
+    int tagMod4 = tag%4;
+    switch (tagMod4) {
         case 0:
             return variableCategory::action;
             break;
@@ -128,6 +128,9 @@ variableCategory cold_Storage::returnVarType_givenTag(uint16_t tag){
             break;
         case 2:
             return variableCategory::synthetic;
+            break;
+        case 3:
+            return variableCategory::goal;
             break;
         default:
             throw std::invalid_argument("Tag type not found!!!");
@@ -160,8 +163,8 @@ std::vector<uint16_t> cold_Storage::returnRandTags(int numTags){
     std::bernoulli_distribution biasedCoinFlip(0.9);
     std::vector<uint16_t> returnVec;
     //90% chance for one of the tags to be in the same momentum as the initial momentum and 10% to not.
-    bool useSameMomentumY_Tag = biasedCoinFlip(Amethyne_rand);
-        auto spanOfMomenti = Nucleus.ExpressionStorage.returnStoredMomenti();
+    bool useSameMomentumY_Tag = false;//currently set to false for testing with all synthetics being at the same momentum    //biasedCoinFlip(Amethyne_rand);
+        auto spanOfMomenti = Nucleus.ExpressionStorage.returnStoredMomenti();//NO goal tags are contained in this stuff.
     
     
     if(spanOfMomenti.size() <= 0){//if no expressions have been appended yet, just return random tags from cold storage regardless of momentum
@@ -169,7 +172,12 @@ std::vector<uint16_t> cold_Storage::returnRandTags(int numTags){
         assert(tagsToPickFrom.size() > 0);
         std::uniform_int_distribution<uint16_t> randTag(0, tagsToPickFrom.size()-1);
         for(int y = 0; y < numTags; y++){
-            returnVec.push_back(tagsToPickFrom[randTag(Amethyne_rand)]);
+            uint16_t pickedTag = tagsToPickFrom[randTag(Amethyne_rand)];
+            if(returnVarType_givenTag(pickedTag) != variableCategory::goal){
+                returnVec.push_back(pickedTag);
+            }else{
+                y--; continue;//if the tag selected was a goal tag and obviously a syntehtic cant be made up out of the goal itself then rerun the iteration
+            }
         }
         
     }else{
@@ -193,11 +201,17 @@ std::vector<uint16_t> cold_Storage::returnRandTags(int numTags){
                         if(newMomentum != selectedMomentum.returnMomentum()){selectedExpressions = (*candidateMomentum).returnSpanOfExpressions();}
                     }
                 }
-                
+                //no goal tags will be selected
+                int candidateTag;
                 std::uniform_int_distribution<uint16_t> randExprGen(0, selectedExpressions.size()-1);
-                selectedTagExpression = selectedExpressions[randExprGen(Amethyne_rand)].returnExpression();
+                std::string progNameofSelectedExpr = selectedExpressions[randExprGen(Amethyne_rand)].returnProgramName();
+                selectedTagExpression = SymEngine::symbol(progNameofSelectedExpr);
                 auto selected_TagExpr_Iterator = variableMap.find(selectedTagExpression);
-                int candidateTag = (selected_TagExpr_Iterator->second).tag;
+                if(selected_TagExpr_Iterator == variableMap.end()){
+                    candidateTag = Nucleus.coldStorage.synthVarManager.returnTagGivenVarSymbol(SymEngine::rcp_static_cast<const SymEngine::Symbol>(selectedTagExpression));
+                } else{
+                    candidateTag = (selected_TagExpr_Iterator->second).tag;
+                }
                 auto isCandidateAlreadyPresent = std::find(returnVec.begin(), returnVec.end(), candidateTag);
                 
                 if(isCandidateAlreadyPresent == returnVec.end()){//if tag isnt already present, exit while loop
@@ -271,12 +285,74 @@ uint16_t cold_Storage::SYNTH_VAR_MANAGER::returnTagGivenVarSymbol(const SymEngin
     return iteratorToSymbol->second;
 }
 
-void cold_Storage::SYNTH_VAR_MANAGER::addSyntheticVariable(synthVar derVariable, addSyntheticPasskey derPasskey){
-    syntheticVariables.push_back(derVariable);
-    const auto& correspondingAddons = derVariable.returnLinkedAddons();
-    syntheticAddons.insert(syntheticAddons.end(), correspondingAddons.begin(), correspondingAddons.end());
-    SymEngine::RCP<const SymEngine::Basic> exprOfVar = SymEngine::symbol(derVariable.returnName());
-    synthVarMap.try_emplace(exprOfVar, derVariable.returnTag());
+void cold_Storage::SYNTH_VAR_MANAGER::updateRangeOfAllSynthVars(){
+    SymEngine::vec_basic expressionsOfSynthVars;
+    for(const auto& syntheticVar : syntheticVariables){
+        SymEngine::RCP<const SymEngine::Basic> ExprOfSynth = Nucleus.ExpressionStorage.returnExprForVar(syntheticVar.returnName());
+        expressionsOfSynthVars.push_back(ExprOfSynth);
+    }
+    calculateBernsteinCoeffs calcTheRange;
+    std::vector<domain> rangeOfSynths(expressionsOfSynthVars.size(), domain(-69.420f, 69.420f));
+    calcTheRange.findMaxAndMinBernsteinCoeffs(expressionsOfSynthVars, &rangeOfSynths, nullptr);
+    
+    auto passkeyToUpdateRange = synthVar::RangeUpdatePasskey();
+    for(int i = 0; i < syntheticVariables.size(); i++){
+        syntheticVariables[i].updateRange(rangeOfSynths[i], passkeyToUpdateRange);
+    }
+}
+
+/*void cold_Storage::SYNTH_VAR_MANAGER::updateNewSynthVarRange(newSynthVarPtr returnValFromAddingSynth, addSyntheticPasskey derPasskey) {
+    auto& newSynthVar = *(returnValFromAddingSynth.newSynthPtr);//the refreence to the newly pushed back synthetic variable
+    
+    SymEngine::RCP<const SymEngine::Basic> exprOfSynth = Relation_Equation_Constructor::calculateCoefficients(newSynthVar.returnTag());
+    calculateBernsteinCoeffs calcTheDomain;//bernstein coeffs min/max bound the variable to a specific domain
+    domain synthDomain(69.420f, 69.420f);//will be overwritten by the bernstein kernel
+    calcTheDomain.findMaxAndMinBernsteinCoeffs(exprOfSynth, &synthDomain, nullptr);
+    GPU_lieutenant::FIRE_AWAY();
+    assert((synthDomain.min != 69.420f)&&(synthDomain.max != 69.420f));
+    
+    auto freedSymbols = SymEngine::free_symbols(*exprOfSynth);
+    for(const auto& derSymbol: freedSymbols){
+        uint16_t tagOfSymbol = Nucleus.coldStorage.returnTag_givenVarSymbol(SymEngine::rcp_static_cast<const SymEngine::Symbol>(derSymbol));
+        domain domainOfSymbol = Nucleus.coldStorage.returnDomain(tagOfSymbol);
+        
+        std::cout << "\nDomain of "; std::cout << derSymbol->__str__(); std::cout << " is "; std::cout << domainOfSymbol.min; std::cout << ", ";
+        std::cout << domainOfSymbol.max; std::cout << " Its calculated bernstein min/max coefficients are "; std::cout << synthDomain.min; std::cout << ", "; std::cout << synthDomain.max; std::cout << " The expression is "; std::cout << exprOfSynth->__str__();
+    }
+    
+    auto passkeyToUpdateRange = synthVar::RangeUpdatePasskey();
+    newSynthVar.updateRange(synthDomain, passkeyToUpdateRange);
+}*/
+
+cold_Storage::SYNTH_VAR_MANAGER::newSynthVarPtr cold_Storage::SYNTH_VAR_MANAGER::addSyntheticVariable(std::vector<synthVarAddon> addonsForSynth, uint tagForSynth, addSyntheticPasskey derPasskey){
+    
+    std::vector<permanentSynthAddon> addonsConvertedToPermanence;
+    auto& cStorage = Nucleus.coldStorage;
+    for(const auto& addon : addonsForSynth){
+        permanentSynthAddon::linkage linkageOfPermAddon;
+        
+        if(cStorage.returnVarType_givenTag(addon.returnTag()) == variableCategory::synthetic){
+            linkageOfPermAddon = permanentSynthAddon::linkage::linkedToSynthetic;
+        }else{
+            linkageOfPermAddon = permanentSynthAddon::linkage::linkedToAuthentic;
+        }
+        
+        const permanentSynthAddon addonToAppend = permanentSynthAddon(linkageOfPermAddon, addon);
+        addonsConvertedToPermanence.push_back(addonToAppend);
+    }
+    syntheticAddons.insert(syntheticAddons.end(), addonsConvertedToPermanence.begin(), addonsConvertedToPermanence.end());
+    std::span<permanentSynthAddon> newAddonsSpan(syntheticAddons.end() - addonsForSynth.size(), syntheticAddons.end());
+    
+    std::string progName = synthetic_parser::varNameReturn(tagForSynth);
+    
+    
+    syntheticVariables.push_back(synthVar((uint16_t)tagForSynth, newAddonsSpan, progName));
+    synthVar* ptrToNewSynth = &syntheticVariables[syntheticVariables.size()-1];
+    
+    SymEngine::RCP<const SymEngine::Basic> exprOfVar = SymEngine::symbol(progName);
+    synthVarMap.try_emplace(exprOfVar, tagForSynth);
+    
+    newSynthVarPtr returnStruct; returnStruct.newSynthPtr = ptrToNewSynth; return returnStruct;
 }
 
 std::vector<uint16_t> cold_Storage::SYNTH_VAR_MANAGER::returnALL_SYNTH_TAGS(){
@@ -288,12 +364,17 @@ std::vector<uint16_t> cold_Storage::SYNTH_VAR_MANAGER::returnALL_SYNTH_TAGS(){
 
 
 void cold_Storage::addDataset(Dataset dataSetToAdd, TransferManagerPasskey thePasskey){
-    Nucleus.coldStorage.Data.datasetLogs.push_back(dataSetToAdd);
+    auto doesDsetExist = std::find_if(Nucleus.coldStorage.Data.datasetLogs.begin(), Nucleus.coldStorage.Data.datasetLogs.end(), [&](Dataset& dSet1){
+        return (dataSetToAdd.returnRelation() == dSet1.returnRelation())&&(dataSetToAdd.returnXtag() == dSet1.returnXtag())&&(dataSetToAdd.returnYtag() == dSet1.returnYtag());
+    });
+    if(doesDsetExist == Nucleus.coldStorage.Data.datasetLogs.end()){
+        Nucleus.coldStorage.Data.datasetLogs.push_back(dataSetToAdd);
+    }
 }
 
 std::span<Dataset> cold_Storage::returnDatasets_relatedTo_tag(uint16_t relatedTag){
     auto& theDsets = Nucleus.coldStorage.Data.datasetLogs;
-    assert(theDsets.size() > 0);
+    //assert(theDsets.size() > 0);
     std::sort(theDsets.begin(), theDsets.end(), [&](Dataset& dSet1, Dataset& dSet2){//sorts dSets to begin with
         return dSet1.returnYtag() < dSet1.returnYtag();
     });
@@ -327,10 +408,19 @@ void cold_Storage::addMetricVar(TransferManagerPasskey passkey, metricVar varToA
     Nucleus.coldStorage.Data.metricVariables.push_back(varToAdd);
 }
 
+void cold_Storage::addGoalVar(TransferManagerPasskey passkey, GoalVariable varToAdd){
+    std::string userAlottedName = varToAdd.returnUserAlottedName();
+    uint16_t tag = varToAdd.returnTag();
+    UserAllotedNameAndTag returnStruct; returnStruct.UserAllotedName = userAlottedName; returnStruct.tag = tag;
+    SymEngine::RCP<const SymEngine::Basic> symbolOfVar = SymEngine::symbol(varToAdd.returnProgramName());
+    variableMap.try_emplace(symbolOfVar, returnStruct);
+    Nucleus.coldStorage.Data.goals.push_back(varToAdd);
+}
+
 //returns empty str if var does not exist
 std::string cold_Storage::return_programNameOf_taggedVar(const uint16_t tag){
     std::string emptyStr = "";
-    if(returnVarType_givenTag(tag) == variableCategory::action){//action variable
+    if(returnVarType_givenTag(tag) == variableCategory::action){ //action variable
         auto iterator = std::find_if(Nucleus.coldStorage.Data.actionVariables.begin(), Nucleus.coldStorage.Data.actionVariables.end(), [&](actionVar& derActionVar){
             return derActionVar.return_tag() == tag;
         });
@@ -346,8 +436,15 @@ std::string cold_Storage::return_programNameOf_taggedVar(const uint16_t tag){
         return (iterator != Nucleus.coldStorage.Data.metricVariables.end()) ? iterator->return_program_name() : emptyStr;
     }else if(returnVarType_givenTag(tag) == variableCategory::synthetic){
         Nucleus.coldStorage.synthVarManager.return_programNameOf_taggedVar(tag);
-    }else{
-        throw std::runtime_error("Unrecognized variable tag!");
+    }else if(returnVarType_givenTag(tag) == variableCategory::goal){
+        auto iterator = std::find_if(Nucleus.coldStorage.Data.goals.begin(), Nucleus.coldStorage.Data.goals.end(), [&](GoalVariable& theGoalVar){
+            return theGoalVar.returnTag() == tag;
+        });
+        if(iterator != Nucleus.coldStorage.Data.goals.end()){
+            return iterator->returnProgramName();
+        } else{
+            throw std::runtime_error("Unrecognized variable tag!");
+        }
     }
         return emptyStr;
 }
@@ -403,6 +500,9 @@ std::string cold_Storage::returnProgName_given_UserAlottedName(std::string UserA
     for(int w = 0; w < DataStruct.metricVariables.size(); w++){
         if(DataStruct.metricVariables[w].return_name() == UserAlottedName){return DataStruct.metricVariables[w].return_program_name();}
     }
+    for(int s = 0; s < DataStruct.goals.size(); s++){
+        if(DataStruct.goals[s].returnUserAlottedName() == UserAlottedName){return DataStruct.goals[s].returnProgramName();}
+    }
     throw std::invalid_argument("No such authentic variable with given user-alotted name exists!");
 }
 
@@ -419,6 +519,7 @@ std::vector<uint16_t> cold_Storage::returnALL_TAGS(){
     auto& DataStruct = Nucleus.coldStorage.Data;
     for(int q = 0; q < DataStruct.metricVariables.size(); q++){returnVec.push_back(DataStruct.metricVariables[q].return_tag());}
     for(int q = 0; q < DataStruct.actionVariables.size(); q++){returnVec.push_back(DataStruct.actionVariables[q].return_tag());}
+    for(int q = 0; q < DataStruct.goals.size(); q++){returnVec.push_back(DataStruct.goals[q].returnTag());}
     
     return returnVec;
 }

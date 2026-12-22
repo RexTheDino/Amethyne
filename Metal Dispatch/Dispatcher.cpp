@@ -105,7 +105,7 @@ dataCopyOp::dataCopyOp(spanOfIntakeOrOutputData theSpanGiven, bufferTypes theTyp
 
 
 
-kernelOp::kernelOp(kernels givenKernel, int numberOfThreadgroupsForThisKernel, int theThreadsToRunPerThreadgroupInThisKernel): selectedKernel{givenKernel}, numThreadgroups{numberOfThreadgroupsForThisKernel}, threadsPerThreadgroup{theThreadsToRunPerThreadgroupInThisKernel}{}
+kernelOp::kernelOp(kernels givenKernel, threadgroupDispatchDimensions dimensionsForDispatch, int theThreadsToRunPerThreadgroupInThisKernel): selectedKernel{givenKernel}, dispatchDimensions{dimensionsForDispatch}, threadsPerThreadgroup{theThreadsToRunPerThreadgroupInThisKernel}{}
 
 subcommands::subcommands(dataCopyOp appendDataCopyOp): typeOfsubcommand{appendDataCopyOp}{}
 subcommands::subcommands(kernelOp appendKernelOp): typeOfsubcommand{appendKernelOp}{}
@@ -121,9 +121,9 @@ subcommands::subcommands(kernelOp appendKernelOp): typeOfsubcommand{appendKernel
 
 spanOfIntakeOrOutputData::spanOfIntakeOrOutputData(std::span<std::byte> theSpanThatBelongsToThis): spanOfTheDat{theSpanThatBelongsToThis}{}
 
-void subcommandsHelper::appendKernelOp(kernels givenKernel, int numberOfThreadgroupsForThisKernel, int theThreadsToRunPerThreadgroupInThisKernel, std::vector<subcommands>& vecToAppendTo){
+void subcommandsHelper::appendKernelOp(kernels givenKernel, threadgroupDispatchDimensions specifiedGridDimensions, int theThreadsToRunPerThreadgroupInThisKernel, std::vector<subcommands>& vecToAppendTo){
     
-    auto newKernelOp = kernelOp(givenKernel, numberOfThreadgroupsForThisKernel, theThreadsToRunPerThreadgroupInThisKernel);
+    auto newKernelOp = kernelOp(givenKernel, specifiedGridDimensions, theThreadsToRunPerThreadgroupInThisKernel);
     vecToAppendTo.push_back(newKernelOp);
 }
 
@@ -184,26 +184,25 @@ void GPU_lieutenant::executeCopyCommand(copyCommand commandToExecute){
 
 void GPU_lieutenant::addMetalCommand(std::vector<subcommands> &instructionsToAdd, void(*funcToExecuteAfterBufferComitt)()){commandQueue::commands.push_back(metalDispatchCommand(instructionsToAdd, funcToExecuteAfterBufferComitt));}
 
-/*template <typename resultVecType> void GPU_lieutenant::addCopyCommand(std::span<resultVecType> spanOfDataInQuestion, bufferTypes typeOfBuffer){
-    
-    auto pureByteSpan = convertClassSpanToByteSpan<resultVecType>(spanOfDataInQuestion);
-    commandQueue::commands.push_back(copyCommand(pureByteSpan, typeOfBuffer));
-}*/
 
 void GPU_lieutenant::clearCommands(){commandQueue::commands.clear();}
 
 void GPU_lieutenant::FIRE_AWAY(){
     MetalCommander::MetalCommanderSetup();
     
+    
     for(int y = 0; y < commandQueue::commands.size(); y++){
         if(std::holds_alternative<copyCommand>(commandQueue::commands[y])){
             auto theCopyCommand = std::get<copyCommand>(commandQueue::commands[y]);
             executeCopyCommand(theCopyCommand);
         }else if(std::holds_alternative<metalDispatchCommand>(commandQueue::commands[y])){
+            
             auto theDispatchCommand = std::get<metalDispatchCommand>(commandQueue::commands[y]);
             MetalCommander::LieutenantPasskey passkey;
             //func does not execute if its null, thats a check inside instructionExecute()
             MetalCommander::CommanderExecute(theDispatchCommand, passkey, theDispatchCommand.funcToExecuteUponKernelComplete);
+            
+            
         }else{
             throw std::runtime_error("Command queue does not contain a copy or dispatch command!");
         }

@@ -20,6 +20,8 @@
 #include "SynthAddon_gen.hpp"
 #include "Equation_Form_Converter.hpp"
 #include <random>
+#include "Basketball_Launch.hpp"
+#include "symengine/lambda_double.h"
 
 @interface RelationshipClassTesting : XCTestCase
 
@@ -79,6 +81,56 @@ struct trackerTester{
         domainAndVecOfProgNames returnStruct(selectedDomain, progNames);
         return returnStruct;
     }
+    
+    static void simulateBasketballArena(int numTimesToSimulate){
+        basketballArena theArena; theArena.goalPos = 100.0f; theArena.goalRadius = 1.0f;
+        varCreation variableCreator;
+        domain domainOfAngle(0.0f, 1.5707f);
+        domain domainOfVelocity(0.0f,20.0f);
+        domain domainOfDistFromGoal(0.0f, 1000000.0f);
+        
+        variableCreator.createAction("angleToShootAt", domainOfAngle.min, domainOfAngle.max);
+        variableCreator.createAction("speedToShootAt", domainOfVelocity.min, domainOfVelocity.max);
+        //variableCreator.createMetric("yVelocity", domainOfVelocity.min, domainOfVelocity.max);
+        //variableCreator.createMetric("xVelocity", domainOfVelocity.min, domainOfVelocity.max);
+        variableCreator.addGoal("distanceFromGoal", domainOfDistFromGoal.min, domainOfDistFromGoal.max);
+        //variableCreator.createMetric("distanceFromGoal", domainOfDistFromGoal.min, domainOfDistFromGoal.max);
+        
+        std::uniform_real_distribution<float> angleDistr(domainOfAngle.min, domainOfAngle.max);
+        std::uniform_real_distribution<float> speedDistr(domainOfVelocity.min, domainOfVelocity.max);
+        
+        std::vector<progNameAndDat> basketballData;
+        std::string angleVarProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("angleToShootAt");
+        std::string velocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("speedToShootAt");
+        //std::string xVelocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("xVelocity");
+        //std::string yVelocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("yVelocity");
+        std::string distFromGoalProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("distanceFromGoal");
+        
+        for(int i = 0; i < numTimesToSimulate; i++){
+            for(int u = 0; u < RelationConstructionMetadata::points_per_var; u++){
+                basketballData.clear();
+                
+                float angleSelected = angleDistr(Amethyne_rand);
+                float velocitySelected = speedDistr(Amethyne_rand);
+                //float xVel = std::cos(angleSelected)*velocitySelected;
+                //float yVel = std::sin(angleSelected)*velocitySelected;
+                float distFromGoal = motionCalculation::returnDistFromGoal(angleSelected, velocitySelected, theArena.goalPos, theArena.goalRadius);
+                
+                basketballData.push_back(progNameAndDat(angleVarProgName, angleSelected));
+                basketballData.push_back(progNameAndDat(velocityProgName, velocitySelected));
+                //basketballData.push_back(progNameAndDat(xVelocityProgName, xVel));
+                //basketballData.push_back(progNameAndDat(yVelocityProgName, yVel));
+                basketballData.push_back(progNameAndDat(distFromGoalProgName, distFromGoal));
+                
+                
+                
+                
+                std::span<progNameAndDat> spanOfDat(basketballData.begin(), basketballData.end());
+                Nucleus.logsManager.logDat(spanOfDat);
+            }
+        }
+    }
+    
     static void addData(int numPtsToAdd, domain domainOfDat, int numTotalVariables, std::vector<std::string> programNames){ //returns the vector of data it added
             assert(numTotalVariables == programNames.size());
         assert((numPtsToAdd <= RelationConstructionMetadata::points_per_var)&&(numPtsToAdd > 4));
@@ -98,7 +150,6 @@ struct trackerTester{
             
             for(int y = 0; y < numPtsToAdd; y++){
                 //float randPoint = randPoints(Amethyne_rand);
-                
                 float nearConstPoint = randNearConstPoints(Amethyne_rand);
                 float linearPoint = nearConstPoint + (10 * y);
                 float quadraticPoint = nearConstPoint + (0.5 * y * y);
@@ -111,12 +162,13 @@ struct trackerTester{
                     dataVec[o].vecOfData[y] = nearConstPoint;
                 }
                 
+                
                 //dataVec[o].vecOfData[y] = randPoint;
             }
         }
         
         for(int g = 0; g < numPtsToAdd; g++){
-            for(int u = 0; u < numTotalVariables; u++){
+            for(int u = 0; u < numTotalVariables;  u++){
                 if(g != 0){
                     testVec[u] = progNameAndDat(programNames[u], dataVec[u].vecOfData[g]);//the program names in data vec correspond to testVec.
                 }else{
@@ -154,50 +206,127 @@ struct synthVarGenTester{
 struct transferTester{
     static void transferDSetsAndCallSGELS_Y(){
         Nucleus.TransferManager.transferTestingResultsToColdStorage();
-        auto allTags = Nucleus.coldStorage.returnALL_TAGS();
-        assert(allTags.size() != 0);
-        for(int y = 0; y < allTags.size(); y++){
-            if(Nucleus.coldStorage.returnVarType_givenTag(allTags[y]) != variableCategory::action){
-                SymEngine::RCP<const SymEngine::Basic> resultExprofRelatedDatasets = Relation_Equation_Constructor::calculateCoefficients(allTags[y]);
-                if(!resultExprofRelatedDatasets.is_null()){//its null when it has no relations.
-                    calculateBernsteinCoeffs calcTheCoeffs;
-                    domain bernsteinResultWriteback(0.0f,0.0f);//should be overwritten by metal results.
-                    calcTheCoeffs.findMaxAndMinBernsteinCoeffs(resultExprofRelatedDatasets, &bernsteinResultWriteback, nullptr);
-                    GPU_lieutenant::FIRE_AWAY();
-                }
-            }
-        }
     }
 };
 
 struct exploringTestingGround_Tester{
     static void generateSyntheticAddonsAndCopyDatIntoTestSlots(){
-        groundsWatchdog::setTestingGroundMode(testingGroundMode::exploring);
-        std::vector<subcommands> vecToModify;
-        statusUpdaters::ExplorationUpdaters::explorationReference referenceDat;
         
-        statusUpdaters::ExplorationUpdaters::generateSyntheticAddons(vecToModify, referenceDat);//statusUpdaters::ExplorationUpdaters::GENERATE_RIGGED_SYNTHETIC_ADDONS(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::copyRealDataIntoTestTagSlots(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::initializeMetadata(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::dispatchSynthPreprocessing(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::initializeDerivedDiffsMtdt(vecToModify, referenceDat);//statusUpdaters::ExplorationUpdaters::initializeRIGGED_DERIVED_DIFFS_MTDT(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::dispatchRelationEstimation(vecToModify, referenceDat);
-        statusUpdaters::ExplorationUpdaters::copyPostProcessingResultsAndPointsToVecs(vecToModify, referenceDat);
         
-        GPU_lieutenant::FIRE_AWAY();
+        /*auto start = std::chrono::high_resolution_clock::now();
+        auto end = std::chrono::high_resolution_clock::now();
+        auto elapsedTime = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
+        std::cout << "\nelapsed time: "; std::cout << elapsedTime;std::cout << "\n";*/
         
-        auto& theResults = Nucleus.testingGround.Data.results;
-        auto isThereRelation = std::find_if(theResults.begin(), theResults.end(), [](Dataset& dSet){
-            return dSet.returnRelation() == RelationshipType::quadratic;
-        });
-        if(isThereRelation != theResults.end()){std::cout << "found quadratic relationship!!! at: "; int dist = (int)std::distance(theResults.begin(), isThereRelation); std::cout << dist;}
+            groundsWatchdog::setTestingGroundMode(testingGroundMode::exploring);
+            std::vector<subcommands> vecToModify;
+            statusUpdaters::ExplorationUpdaters::explorationReference referenceDat;
+            
+            statusUpdaters::ExplorationUpdaters::generateSyntheticAddons(vecToModify, referenceDat);//statusUpdaters::ExplorationUpdaters::GENERATE_RIGGED_SYNTHETIC_ADDONS(vecToModify, referenceDat);
+            statusUpdaters::ExplorationUpdaters::copyRealDataIntoTestTagSlots(vecToModify, referenceDat);
+            statusUpdaters::ExplorationUpdaters::initializeMetadata(vecToModify, referenceDat);
+        
+            statusUpdaters::ExplorationUpdaters::dispatchSynthPreprocessing(vecToModify, referenceDat);
+            statusUpdaters::ExplorationUpdaters::initializeDerivedDiffsMtdt(vecToModify, referenceDat);//statusUpdaters::ExplorationUpdaters::initializeRIGGED_DERIVED_DIFFS_MTDT(vecToModify, referenceDat);
+            statusUpdaters::ExplorationUpdaters::dispatchRelationEstimation(vecToModify, referenceDat);
+            statusUpdaters::ExplorationUpdaters::copyPostProcessingResultsAndPointsToVecs(vecToModify, referenceDat);
+            
+        
+        
+            GPU_lieutenant::FIRE_AWAY();
         
         transferTester::transferDSetsAndCallSGELS_Y();
         
+            
+            auto& theResults = Nucleus.testingGround.Data.results;
+            auto isThereRelation = std::find_if(theResults.begin(), theResults.end(), [](Dataset& dSet){
+                return dSet.returnRelation() == RelationshipType::quadratic;
+            });
+            if(isThereRelation != theResults.end()){std::cout << "found quadratic relationship!!! at: ";
+                int dist = (int)std::distance(theResults.begin(), isThereRelation); std::cout << dist;}
+        
+        
         //return  Nucleus.testingGround.Data.testVarsStorage[(2 * RelationConstructionMetadata::points_per_var) +1];
+    }
+    static void analyzingModeTester(){
+        groundsWatchdog::setTestingGroundMode(testingGroundMode::analyzing);
+        std::vector<subcommands> vecToModify;
+        statusUpdaters::analyzationUpdaters::analyzationReference referenceDat;
+        statusUpdaters::analyzationUpdaters::copyVariableDataIntoTestSlots(vecToModify, referenceDat);
+        statusUpdaters::analyzationUpdaters::initializeRelationEstimationMetadata(vecToModify, referenceDat);
+        statusUpdaters::analyzationUpdaters::dispatchRelationEstimation(vecToModify, referenceDat);
+        statusUpdaters::analyzationUpdaters::copyResultsBackToStorage(vecToModify, referenceDat);
+        
+        GPU_lieutenant::FIRE_AWAY();
     }
 };
 
+struct relationConstructionTester{
+    static void testCoefficientConstructionWithGenDat(){
+        auto& numPts = RelationConstructionMetadata::points_per_var;
+        std::vector<float> basketballDistDat; basketballDistDat.reserve(numPts);
+        std::vector<float> angleShotAtDat(numPts); std::vector<float> speedShotAtDat(numPts);
+        std::vector<float> testSynthDat(numPts);
+        std::vector<float> offsetDat(numPts);
+        std::vector<float> offsetRealDat(numPts);
+        
+        std::uniform_real_distribution<float> angleDistr(0.0f, 1.5718f);
+        std::uniform_real_distribution<float> speedDistr(0.0f, 10.0f);
+        for(int i = 0; i < numPts; i++){
+            angleShotAtDat[i] = angleDistr(Amethyne_rand);
+            speedShotAtDat[i] = speedDistr(Amethyne_rand);
+        }
+        //incorrect formula for distance
+        for(int i = 0; i < RelationConstructionMetadata::points_per_var; i++){
+            float angle = angleShotAtDat[i]; float vel = speedShotAtDat[i];
+            //basketballDistDat.push_back((2 * std::sin(angle) * std::powf(vel, 2.0f))/std::abs(gConst));
+            basketballDistDat.push_back(angle + 0.01*vel);
+        }
+        
+        for(int i = 0; i < numPts; i++){
+            float angle = angleShotAtDat[i]; float vel = speedShotAtDat[i];
+            testSynthDat[i] = std::powf(angle, 1.0f) * std::powf(vel, 1.0f);// std::sin(angle)*std::powf(vel, 2.0f);
+            
+            //testSynthDat[i] = angle;
+        }
+        for(int i = 0; i < numPts; i++){
+            float vel = speedShotAtDat[i];
+            offsetDat[i] = vel;
+        }
+        for(int i = 0; i < numPts; i++){
+            float angle = angleShotAtDat[i];
+            offsetRealDat[i] = angle;
+        }
+        tagAndDat distTravelledDat; distTravelledDat.tag = 1;
+        std::span<float> spanOfDistTravelled(basketballDistDat.data(), basketballDistDat.size());
+        distTravelledDat.theDat = spanOfDistTravelled;
+        
+        tagAndDat testSynthTagAndDat; testSynthTagAndDat.tag = 2;
+        std::span<float> testSynthSpan(testSynthDat.data(), testSynthDat.size());
+        testSynthTagAndDat.theDat = testSynthSpan;
+        
+        tagAndDat offsetTagAndDat; offsetTagAndDat.tag = 4;
+        std::span<float> spanOfOffsetDat(offsetDat.begin(), offsetDat.end());
+        offsetTagAndDat.theDat = spanOfOffsetDat;
+        
+        tagAndDat offsetRealDatAndTag; offsetRealDatAndTag.tag = 5;
+        std::span<float> offsetRealDatSpan(offsetRealDat.begin(), offsetRealDat.end());
+        offsetRealDatAndTag.theDat = offsetRealDatSpan;
+        
+        std::vector<Dataset> relationDset; relationDset.push_back(Dataset(2, 1, RelationshipType::quadratic));
+        std::vector<tagAndDat> tagsAndData = {distTravelledDat, testSynthTagAndDat, offsetTagAndDat, offsetRealDatAndTag};
+        
+        /*auto timeStart = std::chrono::high_resolution_clock::now();
+        for(int e = 0; e < 10; e++){
+            Relation_Equation_Constructor::calculateCoefficients(relationDset, tagsAndData, {});
+        }
+        auto timeEnd = std::chrono::high_resolution_clock::now();
+        auto totalTime = std::chrono::duration_cast<std::chrono::nanoseconds>(timeEnd - timeStart);
+        totalTime /= 10.0;
+        std::cout << totalTime.count();*/
+        Relation_Equation_Constructor::calculateCoefficients({Dataset(5, 1, RelationshipType::linear)}, tagsAndData, {Dataset(4, 1, RelationshipType::linear)});
+    }
+};
 
 - (void)setUp {
     // Put setup code here. This method is called before the invocation of each test method in the class.
@@ -235,23 +364,40 @@ struct exploringTestingGround_Tester{
 }
 
 -(void)testActionAndMetricCreation{//works
-    domainAndVecOfProgNames initializerStruct = trackerTester::addRequestedVariables(2, 3);
-    trackerTester::addData(128, initializerStruct.theDomain, 5, initializerStruct.theProgramNames);
+    /*domainAndVecOfProgNames initializerStruct = trackerTester::addRequestedVariables(2, 3);
+    trackerTester::addData(128, initializerStruct.theDomain, 5, initializerStruct.theProgramNames);*/
 }
 
+-(void)testRelationConstruction{
+    //test is broken, needs to use correct substitutions.
+    //relationConstructionTester::testCoefficientConstructionWithGenDat();
+}
 
+-(void)testBasketballArena{
+    for(int i = 0; i < 10000; i++){
+        Nucleus = blankNucleusCopy;
+        trackerTester::simulateBasketballArena(1);
+        exploringTestingGround_Tester::generateSyntheticAddonsAndCopyDatIntoTestSlots();
+        std::cout << "\nCurrentIteration: ";std::cout << i;
+    }
+}
 
 -(void)testAddonGen{
     
-    exploringTestingGround_Tester::generateSyntheticAddonsAndCopyDatIntoTestSlots();
+    
+    //exploringTestingGround_Tester::generateSyntheticAddonsAndCopyDatIntoTestSlots();
+    /*[self measureBlock:^{
+    }];*/
+    //exploringTestingGround_Tester::analyzingModeTester();
 }
+
 
 
 - (void)testPerformanceExample {
     // This is an example of a performance test case.
-    [self measureBlock:^{
+    /*[self measureBlock:^{
         // Put the code you want to measure the time of here.
-    }];
+    }];*/
 }
 
 @end

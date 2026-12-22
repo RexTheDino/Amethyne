@@ -99,6 +99,15 @@ void LOGS_MANAGER::addSyntheticTracker(uint16_t linkedTag, std::span<float> data
     }
 }
 
+void LOGS_MANAGER::addGoalTracker(std::string progNameOfGoal){
+    if(goalTrackerMap.find(progNameOfGoal) == goalTrackerMap.end()){
+        tracker newGoalTracker(progNameOfGoal);
+        goalTrackerMap.insert_or_assign(progNameOfGoal, newGoalTracker);
+    }else{
+        throw std::invalid_argument("Goal tracker already exists, cant add it agan!");
+    }
+}
+
 void LOGS_MANAGER::logDat(std::span<progNameAndDat> varNamesAndData){
     if(varNamesAndData.empty()){throw std::invalid_argument("Empty variable string span or data span provided!");}
     std::unordered_map<std::string, tracker*> foundKeys;//found keys recorded
@@ -114,7 +123,15 @@ void LOGS_MANAGER::logDat(std::span<progNameAndDat> varNamesAndData){
             if(synthIterator != syntheticTrackerMap.end()){
                 (synthIterator->second).logData(varNamesAndData[b].data);
             }else{
-                throw std::invalid_argument("Variable name provided for a variable that does not exist!!!");
+                
+                auto goalIterator = goalTrackerMap.find(varNamesAndData[b].progName);
+                if(goalIterator != goalTrackerMap.end()){
+                    goalIterator->second.logData(varNamesAndData[b].data);
+                    foundKeys[varNamesAndData[b].progName] = &goalIterator->second;
+                }else{
+                    
+                    throw std::invalid_argument("Variable name provided for a variable that does not exist!!!");
+                }
             }
         }
     }
@@ -150,14 +167,19 @@ std::span<dataLog> LOGS_MANAGER::returnDataOfRequestedTracker(std::string progra
     if((Nucleus.coldStorage.returnVarType_givenTag(varTag) == variableCategory::action) || (Nucleus.coldStorage.returnVarType_givenTag(varTag) == variableCategory::metric)){
         auto derTrackerIterator = trackerMap.find(program_name_of_var);
         assert(derTrackerIterator != trackerMap.end());
-        tracker derTracker = derTrackerIterator->second;
+        tracker& derTracker = derTrackerIterator->second;
         return derTracker.returnData();
     }else if(Nucleus.coldStorage.returnVarType_givenTag(varTag) == variableCategory::synthetic){
         auto trackerIterator = syntheticTrackerMap.find(varTag);
         assert(trackerIterator != syntheticTrackerMap.end());
         syntheticTracker& theTracker = trackerIterator->second;
         return theTracker.returnData();
-    }else{
+    }else if(Nucleus.coldStorage.returnVarType_givenTag(varTag) == variableCategory::goal){
+        auto trackerIterator = goalTrackerMap.find(program_name_of_var);
+        assert(trackerIterator != goalTrackerMap.end());
+        tracker& theTracker = trackerIterator->second;
+        return theTracker.returnData();
+    } else{
         throw std::invalid_argument("Variable with given program name does not exist!");
     }
 }

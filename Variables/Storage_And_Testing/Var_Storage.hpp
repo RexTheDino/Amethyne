@@ -13,6 +13,7 @@
 #include "Symbolic_representation_logic.hpp"
 #include "Relations_Header.hpp"
 #include "Variable_Gen_Header.hpp"
+#include "Authentic_Vars_Creation.hpp"
 
 //#include <symengine/basic.h>
 //#include "Symbolic_representation_logic.hpp"
@@ -49,13 +50,14 @@ class synthVar;
 enum class variableCategory{
     metric,
     action,
-    synthetic
+    synthetic,
+    goal
 };
 
 
         struct testGroundResultReturn{
             uint16_t tagOfVar;//the tag of the variable. if it was a synth then contains the synth's positon in the batch. else contains the real-tag.
-            std::span<Dataset> datasetsCorrespondingToVar;//all the datasets witht he variable as the y-tag
+            std::span<Dataset> datasetsCorrespondingToVar;//all the datasets witht he variable as the x-tag
             std::span<const synthVarAddon> correspondingAddons;//only to be filled if the y-tag was a test synthetic variable
             std::span<float> spanOfCorrespondingSynthData;//only to be filled if y-tag was a synth. contains synth preprocessing results
         };
@@ -86,6 +88,7 @@ class TESTING_GROUND{
         std::vector<float> testVarsStorage = std::vector<float>(500000);//to be reserved with enough space
         std::vector<synthVarAddon> morphModInstructions;//to be reserved with enough space for morph instructions
         std::vector<Dataset> results;//to contain results in the format listed in metal. is to be cleared with every batch tested. its size must be much mroe than needed.
+        
     }Data;
     
 public:
@@ -114,6 +117,9 @@ class cold_Storage{//primarily intended as variable and NOT data storage!
         std::vector<metricVar> metricVariables;//all the metric variables are auto stored upon initialization
         std::vector<actionVar> actionVariables;//all the action variables are auto stored upon initialization
         std::vector<Dataset> datasetLogs;//logs all datasets from the testingGround results in time while deleting dupes
+        
+        std::vector<GoalVariable> goals;//auto-set to the highest momentum
+        
     }Data;
     
     struct UserAllotedNameAndTag{
@@ -134,6 +140,7 @@ public:
         
         std::unordered_map<SymEngine::RCP<const SymEngine::Basic>, uint16_t, SymEngine::RCPBasicHash, SymEngine::RCPBasicKeyEq> synthVarMap;//symbol-tag pairs
         
+        
     public:
         SYNTH_VAR_MANAGER();
         
@@ -146,7 +153,15 @@ public:
         
         uint16_t returnTagGivenVarSymbol(const SymEngine::RCP<const SymEngine::Symbol>& symbolToSearchFor);
         
-        void addSyntheticVariable(synthVar derVariable, addSyntheticPasskey derPasskey);
+        
+        struct newSynthVarPtr{
+            synthVar* newSynthPtr;
+        };
+        
+        //returns a reference to the synthvar just added
+        newSynthVarPtr addSyntheticVariable(std::vector<synthVarAddon> addonsForSynth, uint tagForSynth, addSyntheticPasskey derPasskey);
+        void updateRangeOfAllSynthVars();//update range fo all currently existing synthetic variables.
+        //void updateNewSynthVarRange(newSynthVarPtr returnValFromAddingSynth, addSyntheticPasskey derPasskey);//update the range of the last-added synthetic variable
                 uint16_t returnGroundedSynthTag();//returns the tag of a random grounded existing synthetic
                     std::vector<uint16_t> returnALL_SYNTH_TAGS();//tag of every single synthetic variable currently existing
     }synthVarManager;
@@ -157,6 +172,7 @@ public:
     
     void addActionVar(TransferManagerPasskey passkey, actionVar varToAdd);
     void addMetricVar(TransferManagerPasskey passkey, metricVar varToAdd);
+    void addGoalVar(TransferManagerPasskey passkey, GoalVariable varToAdd);
     
     //returns the tag for a symbol
     uint16_t returnTag_givenVarSymbol(const SymEngine::RCP<const SymEngine::Symbol>& varSymbol);

@@ -7,29 +7,27 @@
 
 #pragma once
 
-#ifndef Authentic_Vars_Creation_hpp
-#define Authentic_Vars_Creation_hpp
-
-#endif /* Authentic_Vars_Creation_hpp */
-
 #include <vector>
 #include "Symbolic_representation_logic.hpp"
 #include <array>
+
+struct domain;
 
 //of type goal variable. multiple goal variables can exist but only one rules them all which is a composition of all the goal variables below. when aboslute max is being solved for, these minion goal variables are substituted for the relationships that have been relating to them. however, relationships between two goals and such where a goal is the x_tag CANNOT exist because by definition its a GOAL and not something that's supposed ot be optimized to pursue somethign else.
 //there will be a vector of this struct inside var_storage and the goal variable to rule them all will simply sum all of them.
 class GoalVariable{
 private:
-    struct Data{
-        std::array<float, 2> rangeOfGoal;//the range this goal has been allotted.
-        SymEngine::RCP<const SymEngine::Basic> ExpressionOfGoal;//the expression specified for this goal variable
-    };
+    domain rangeOfGoal;//the range this goal has been allotted
     std::string nameOfGoal;//name given by the user.
     std::string program_name;//program name given by the program.
+    uint16_t tag;
 public:
-    SymEngine::RCP<const SymEngine::Basic> returnExpression();
-    std::array<float, 2> returnDomain();
-    GoalVariable(SymEngine::RCP<const SymEngine::Basic> expressionOfGoal, std::array<float, 2> rangeOfGoal);
+    std::string returnUserAlottedName();
+    domain returnRange();
+    uint16_t returnTag() const;
+    std::string returnProgramName() const;
+    
+    GoalVariable(std::string theNameOfGoal, std::string progNameOfGoal, uint16_t tagOfGoal, domain theRangeOfGoal);
 };
 
 struct range{
@@ -56,5 +54,5 @@ class varCreation{
 public:
     void createMetric(std::string metric_name, float minRange, float maxRange);//tag is auto-decided
     void createAction(std::string nameOfVar, float minDomain, float maxDomain);//tag is auto-decided
-    void addGoal(std::string goalExpression, float minVal, float maxVal);
+    void addGoal(std::string nameOfGoal, float minVal, float maxVal);
 };

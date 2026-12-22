@@ -11,8 +11,20 @@
 using namespace SymEngine;
 
 InfoBytes::InfoBytes(MetalMatriceDimensionsFormat derDimensions, varDegreesAndCoefficient termByTermInfo){
-    matriceDimensions = derDimensions;
-    CoefficientAndVariableDegrees = termByTermInfo;
+    
+    dimensionsOneThruFour = derDimensions.dimensionsOneThruFour;
+    dimensionsFourThruEight = derDimensions.dimensionsFourThruEight;
+    degreesOneThruFour = termByTermInfo.degreesOneThruFour;
+    degreesFourThruEight = termByTermInfo.degreesFourThruEight;
+    coefficient = termByTermInfo.coefficient;
+    
+    //matriceDimensions = derDimensions;
+    //CoefficientAndVariableDegrees = termByTermInfo;
+}
+
+//default constructor with sentinel values.
+InfoBytes::InfoBytes(){
+    dimensionsOneThruFour = 0; dimensionsFourThruEight = 0; degreesOneThruFour = 0; degreesFourThruEight = 0; coefficient = -69.420;
 }
 
 BernsteinDataConverter::helperFuncs::symbolAndDegree::symbolAndDegree(SymEngine::RCP<const SymEngine::Basic> derSymbol, uint8_t derDegree){
@@ -31,7 +43,7 @@ BernsteinDataConverter::helperFuncs::symbolAndIndex::symbolAndIndex(SymEngine::R
 }
 
 //returns the PRODUCT OF THE METAL MATRICE DIMENSIONS
-int BernsteinDataConverter::calculateInfoBytes(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<InfoBytes>* vectorToWriteTo){
+int BernsteinDataConverter::calculateInfoBytes(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<InfoBytes>* vectorToWriteTo){
     
     if(helperFuncs::STATUS != helperFuncs::varConverterStatus::varsModifiedToBernsteinEquivalents){
         throw std::runtime_error("Variables have not been modified to bernstein-friendly terms whose domains are mapped to [0,1]!");
@@ -46,10 +58,10 @@ int BernsteinDataConverter::calculateInfoBytes(SymEngine::RCP<const SymEngine::B
     std::vector<varDegreesAndCoefficient> degreeAndCoeffInfo_forMetal;
     convertDegreesAndCoefficientOfExprGivenTerm(expr, polynomialInfoVec, &degreeAndCoeffInfo_forMetal);//fills vector
     
-    (*vectorToWriteTo).resize(degreeAndCoeffInfo_forMetal.size());
+    (*vectorToWriteTo).reserve(degreeAndCoeffInfo_forMetal.size());
     for(int v = 0; v < degreeAndCoeffInfo_forMetal.size(); v++){
         InfoBytes returnStruct(matriceDimensions, degreeAndCoeffInfo_forMetal[v]);
-        (*vectorToWriteTo)[v] = returnStruct;
+        (*vectorToWriteTo).push_back(returnStruct);
     }
     
     return matriceDimensionsAndProduct.productOfDimensions;
@@ -87,7 +99,7 @@ matriceDimensionsAndTheirProduct BernsteinDataConverter::convertDimensionsOfExpr
 }
 
 //assumes vector is already filled!
-void BernsteinDataConverter::convertDegreesAndCoefficientOfExprGivenTerm(SymEngine::RCP<const SymEngine::Basic> &ProvidedExpr, const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& polynomialInfoArray,  std::vector<varDegreesAndCoefficient>* vectorToWriteInto){
+void BernsteinDataConverter::convertDegreesAndCoefficientOfExprGivenTerm(const SymEngine::RCP<const SymEngine::Basic> &ProvidedExpr, const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& polynomialInfoArray,  std::vector<varDegreesAndCoefficient>* vectorToWriteInto){
     if(polynomialInfoArray.empty()){throw std::runtime_error("Polynomial info array not filled before variable degree and coefficient conversion function called!");}
     
     (*vectorToWriteInto).resize(polynomialInfoArray.size());
@@ -121,7 +133,7 @@ uint8_t BernsteinDataConverter::helperFuncs::returnSymbolIndice(decltype(SymEngi
 
 
 
-void BernsteinDataConverter::helperFuncs::writeSymbolIndexesIntoVector(SymEngine::RCP<const SymEngine::Basic> expr, std::vector<symbolAndIndex> *ptrToVector){
+void BernsteinDataConverter::helperFuncs::writeSymbolIndexesIntoVector(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex> *ptrToVector){
     
     auto derSymbols = free_symbols(*expr);
     if(derSymbols.size() > 8){throw std::runtime_error("More than 8 variables in given equation!");}
@@ -138,7 +150,7 @@ void BernsteinDataConverter::helperFuncs::writeSymbolIndexesIntoVector(SymEngine
     }
 }
 
-void BernsteinDataConverter::helperFuncs::writePerTermSymbolDegreesAndCoefficientsIntoVector(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<perTermCoefficientAndSymbolDegrees> *ptrToVector){
+void BernsteinDataConverter::helperFuncs::writePerTermSymbolDegreesAndCoefficientsIntoVector(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<perTermCoefficientAndSymbolDegrees> *ptrToVector){
     std::vector<symbolAndIndex> symbolsAndIndexes;
     std::vector<symbolAndIndex>* referenceVecPtr = &symbolsAndIndexes;
     writeSymbolIndexesIntoVector(expr, &symbolsAndIndexes);//retrieve the indexes the symbols are supposed to go into
@@ -164,7 +176,7 @@ void BernsteinDataConverter::helperFuncs::writePerTermSymbolDegreesAndCoefficien
 }
 
 //returns the degree of symbols and the coefficient in a single mult node given a reference to symbol_index vec
-void BernsteinDataConverter::helperFuncs::NodeLogic::multNodeLogic(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex> *ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols){
+void BernsteinDataConverter::helperFuncs::NodeLogic::multNodeLogic(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex> *ptrToReferenceVector, perTermCoefficientAndSymbolDegrees* ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols){
     if (is_a<Mul>(*expr)) {
         auto decastedVar = rcp_static_cast<const Mul>(expr);
         auto dictionary = decastedVar->get_dict();
@@ -185,7 +197,7 @@ void BernsteinDataConverter::helperFuncs::NodeLogic::multNodeLogic(SymEngine::RC
 }
 
 //degree and coefficient of a single pow node written tot he pointer to the struct
-void BernsteinDataConverter::helperFuncs::NodeLogic::Sym_or_PowNodeLogic(SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex> *ptrToReferenceVector, perTermCoefficientAndSymbolDegrees *ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols){
+void BernsteinDataConverter::helperFuncs::NodeLogic::Sym_or_PowNodeLogic(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<symbolAndIndex> *ptrToReferenceVector, perTermCoefficientAndSymbolDegrees *ptrToStruct, decltype(SymEngine::free_symbols(std::declval<SymEngine::Basic>())) &freeSymbols){
     if (is_a<Pow>(*expr)) {
         (*ptrToStruct).coefficient = 1.0f;//if pow or exp then ocefficient is 1.0 !
         auto decastedVar = rcp_static_cast<const Pow>(expr);
@@ -211,11 +223,11 @@ void BernsteinDataConverter::helperFuncs::NodeLogic::Sym_or_PowNodeLogic(SymEngi
 }
 
 //does NOT modify the expression itself.
-RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedExpression(SymEngine::RCP<const SymEngine::Basic> &expr){
+RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedExpression(const SymEngine::RCP<const SymEngine::Basic> &expr){
     if(STATUS != varConverterStatus::varsInOriginalState){
         throw std::runtime_error("Variables not reverted to original state whne bernstein-friendly modificaiton logic called!");
     }
-    RCP<const Basic> result = integer(0);
+    RCP<const Basic> result = real_double(0);
     if(is_a<Add>(*expr)){
         auto decastedVar = rcp_static_cast<const Add>(expr);
         auto arguments = decastedVar->get_args();
@@ -244,7 +256,7 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
     return result;
 }
 
-RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedSymbol(SymEngine::RCP<const SymEngine::Basic> &symbol){
+RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedSymbol(const SymEngine::RCP<const SymEngine::Basic> &symbol){
     
     if(is_a<Symbol>(*symbol)){
         
@@ -258,7 +270,7 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
 }
 
 //assumes expanded expr!
-RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedPow_Or_SymNode(SymEngine::RCP<const SymEngine::Basic> &expr){
+RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedPow_Or_SymNode(const SymEngine::RCP<const SymEngine::Basic> &expr){
     RCP<const Basic> result;
     if (is_a<Pow>(*expr)) {
         auto decastedVar = rcp_static_cast<const Pow>(expr);
@@ -274,13 +286,15 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
         return result;
     } else if(is_a<RealDouble>(*expr)){
         return expr;//if just a constant no change
+    } else if(is_a<Integer>(*expr)){
+        return expr;
     } else{
         return RCP<const Basic>();//if not a pow node then return null
     }
 }
 
 //assumes expanded expr!
-RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedMultNode(SymEngine::RCP<const SymEngine::Basic> &expr){
+RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernsteinAdjustedMultNode(const SymEngine::RCP<const SymEngine::Basic> &expr){
     if (is_a<Mul>(*expr)) {
         RCP<const Basic> result = integer(1);
         auto decastedVar = rcp_static_cast<const Mul>(expr);
@@ -301,7 +315,7 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
 
 
 
-int BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation(SymEngine::RCP<const SymEngine::Basic> &expression, std::vector<InfoBytes>* ptrToInfoByteBuffer){
+int BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation(const SymEngine::RCP<const SymEngine::Basic> &expression, std::vector<InfoBytes>* ptrToInfoByteBuffer){
     
     RCP<const Basic> localCopy = expression;
     localCopy = helperFuncs::NodeLogic::returnBernsteinAdjustedExpression(expression);
@@ -315,48 +329,87 @@ int BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation
 
 
 
-void calculateBernsteinCoeffs::calculateAndWriteInfoBytes(SymEngine::RCP<const SymEngine::Basic>& expr, std::vector<subcommands>& subcommandsVec){
+void calculateBernsteinCoeffs::calculateAndWriteInfoBytes(const SymEngine::vec_basic& expressions){
     assert(bernCoeffStatus == bernsteinCoeffCalculationStatus::unprimed);
-    assert(subcommandsVec.empty());//shoudlnt have been filled before this
+    refDat.metalInfVec.clear();
+    refDat.numTerms.clear();
+    refDat.subcommandsVec.clear();
+    refDat.productOfAllDimensions.clear();
+    auto& subcommandsVec = refDat.subcommandsVec;
     
+    //EACH ELEMENT OF THE INFO VEC IS AN ARRAY OF 512 INFOBYTES, REFER TO KERNEL AS TO WHY THIS IS THE CASE
+    refDat.metalInfVec.reserve(expressions.size());
+    refDat.productOfAllDimensions.clear();
+    int calculatedMatrixVolume = 0;
     //calculate info bytes
-    std::vector<InfoBytes> infoByteBuffer; refDat.productOfAllDimensions = BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation(expr, &infoByteBuffer);
-    assert(infoByteBuffer.size() > 0);//shouldve been filled
-    refDat.metalInfVec = infoByteBuffer;
+    std::vector<InfoBytes> infoByteBuffer;
+    for(const auto& expr : expressions){
+        infoByteBuffer.clear();
+        calculatedMatrixVolume = BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation(expr, &infoByteBuffer);
+        assert(infoByteBuffer.size() > 0);//shouldve been filled
+        
+        refDat.productOfAllDimensions.push_back(calculatedMatrixVolume);
+        refDat.numTerms.push_back(infoByteBuffer.size());
+        
+        std::array<InfoBytes, BernsteinCalculationMetadata::maxNumberOfTerms> infoByteArray;
+        std::copy(infoByteBuffer.begin(), infoByteBuffer.end(), infoByteArray.begin());
+        refDat.metalInfVec.push_back(infoByteArray);
+    }
     
     auto& metalInfBuffer = refDat.metalInfVec;
     //stuff is broken not functioning yet fix the bernstein kernel such that you only fire it once for a whole groupp of polynomials so that the result finding func only fires once and also fix up result finder kernel to be more than just one threadgroup of 64 leaving it now just to test
-        std::span<InfoBytes> infoByteSpan(metalInfBuffer.begin(), metalInfBuffer.end());//need to fire bernstein coeffs seperately for each term, and also need to copy it to the very first slot.
+        std::span<std::array<InfoBytes, BernsteinCalculationMetadata::maxNumberOfTerms>> infoByteArraySpan(metalInfBuffer.begin(), metalInfBuffer.end());//need to fire bernstein coeffs seperately for each term, and also need to copy it to the very first slot.
         
-        GPU_lieutenant::addCopyCommand<InfoBytes>(infoByteSpan, bufferTypes::PRIVATE_inputDataBuffer);//copy infobytes to priate data staging buffer
-        subcommandsHelper::appendDataCopyOp(infoByteSpan, bufferTypes::PRIVATE_inputDataBuffer, subcommandsVec);//copy infobytes to gpu
-    refDat.numTerms = infoByteSpan.size();
-    std::span<uint16_t> numTermsSpan(&refDat.numTerms,1);
+        GPU_lieutenant::addCopyCommand<std::array<InfoBytes, BernsteinCalculationMetadata::maxNumberOfTerms>>(infoByteArraySpan, bufferTypes::PRIVATE_inputDataBuffer);//copy infobytes to priate data staging buffer
+        subcommandsHelper::appendDataCopyOp(infoByteArraySpan, bufferTypes::PRIVATE_inputDataBuffer, subcommandsVec);//copy infobytes to gpu
+    std::span<uint16_t> numTermsSpan(refDat.numTerms.data(), refDat.numTerms.size());
     GPU_lieutenant::addCopyCommand<uint16_t>(numTermsSpan, bufferTypes::SHARED_initializerBuffer);//the number of info bytes. copy this over so each thread can execute all the variables. copied to shared buffer.
     
     bernCoeffStatus = bernsteinCoeffCalculationStatus::DISPATCHED_INFO_BYTES;
 }
 
-void calculateBernsteinCoeffs::bindCalculationAndMAXMIN_FINDER_kernels(std::vector<subcommands>& subcommandsVec){
+void calculateBernsteinCoeffs::bindCalculationAndMAXMIN_FINDER_kernels(){
     assert(bernCoeffStatus == bernsteinCoeffCalculationStatus::DISPATCHED_INFO_BYTES);
-    assert(subcommandsVec.size() == 1);//the one command it should have is the data copy op of the infobytes
+    assert(refDat.subcommandsVec.size() == 1);//the one command it should have is the data copy op of the infobytes
+    auto& subcommandsVec = refDat.subcommandsVec;
     
     int threadsPerGroup = 64;
+    int biggestMatrixDimensions = 0;
+    for(const auto& matriceDimensions : refDat.productOfAllDimensions){
+        if(matriceDimensions > biggestMatrixDimensions){biggestMatrixDimensions = matriceDimensions;}
+    }
+    int numThreadgroups_LENGTH = (biggestMatrixDimensions/threadsPerGroup)+1;//the number of threads in total corresponds to the volume of the bernstein matrix! and due to truncation when the volume isnt a perfect multiple of 64 we are hacing one mroe threadgroup than is calcualted to cover the remainder of the matrix truncated. threads will auto-break if they detect they are in a coordinate larger than the size of the matrice itself.
+    int numThreadgroups_HEIGHT = (int)refDat.metalInfVec.size();//each element in the metal info vec contains an array of infobytes correspondign to a single polynomial. since the number of hreadgroups in the y direcitonis equal to the number of polynomails being calculated for this expression calcualtes that.
+    threadgroupDispatchDimensions tGroupDimensions; tGroupDimensions.x = numThreadgroups_LENGTH; tGroupDimensions.y = numThreadgroups_HEIGHT;
         
-        subcommandsHelper::appendKernelOp(kernels::bernstein_coefficient_calculations, refDat.productOfAllDimensions, threadsPerGroup, subcommandsVec);
+        subcommandsHelper::appendKernelOp(kernels::bernstein_coefficient_calculations, tGroupDimensions, threadsPerGroup, subcommandsVec);
     
-    int threadgroupsForMaxMin = 1;//change later if needed
+    //we need to execute the bernstein kernel right now because right now the number of terms per polynomial is in the shared buffer but after the calculation kernel executes the minMaxFinder kernel needs that replaced with the number of points per matrice.
+    GPU_lieutenant::addMetalCommand(subcommandsVec);
+    subcommandsVec.clear();
+    
+    int threadgroupsForMaxMin_LENGTH = 1;
+    int threadgroupsForMaxMin_HEIGHT = (int)refDat.metalInfVec.size();//gives the number of polynomials dispatched in total. and for each polynomial dispatched we want one threadgroup of 64 trying to find he max/min of it
     int threadsPerGroupForMaxMin = 64;
-    std::span<uint32_t> spanOfMatriceVolume(&refDat.productOfAllDimensions, 1);
+    threadgroupDispatchDimensions maxMin_tGroupDimensions; maxMin_tGroupDimensions.x = threadgroupsForMaxMin_LENGTH; maxMin_tGroupDimensions.y = threadgroupsForMaxMin_HEIGHT;
+    std::span<uint32_t> spanOfMatriceVolume(refDat.productOfAllDimensions.data(), refDat.productOfAllDimensions.size());
     GPU_lieutenant::addCopyCommand(spanOfMatriceVolume, bufferTypes::SHARED_initializerBuffer);//copy over number of points
-    subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_max_min_finder, threadgroupsForMaxMin, threadsPerGroupForMaxMin, subcommandsVec);
+    subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_max_min_finder, maxMin_tGroupDimensions, threadsPerGroupForMaxMin, subcommandsVec);
+    
+    threadgroupDispatchDimensions resultsGathererDimensions = maxMin_tGroupDimensions;
+    int threadsPerGroupForResultGatherer = 64;//but only 2 will execute.
+    subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_resultGatherer, resultsGathererDimensions, threadsPerGroupForResultGatherer, subcommandsVec);
     
     bernCoeffStatus = bernsteinCoeffCalculationStatus::DISPATCHED_KERNEL_OP;
 }
 
-void calculateBernsteinCoeffs::dispatchResultCopyCommand(std::vector<subcommands>& subcommandsVec){
+void calculateBernsteinCoeffs::dispatchResultCopyCommand(){
     assert(bernCoeffStatus == bernsteinCoeffCalculationStatus::DISPATCHED_KERNEL_OP);
-    std::span<domain> domainSpan(refDat.writeBackValsTo, 1);
+    //write the results of all the polynomial domains back tot he domain vector.
+    assert(refDat.writeBackValsTo != nullptr);//default initialized to nullptr but shouldve been set to somethign valid.
+    auto& subcommandsVec = refDat.subcommandsVec;
+    
+    std::span<domain> domainSpan(refDat.writeBackValsTo->data(), refDat.writeBackValsTo->size());
     subcommandsHelper::appendDataCopyOp<domain>(domainSpan, bufferTypes::PRIVATE_outputBuffer, subcommandsVec);//data copy op only looks at span for size and not where to write to. unlike copyCommand.
     GPU_lieutenant::addMetalCommand(subcommandsVec);
     
@@ -367,14 +420,16 @@ void calculateBernsteinCoeffs::dispatchResultCopyCommand(std::vector<subcommands
     //still needs to be fired away...
 }
 
-void calculateBernsteinCoeffs::findMaxAndMinBernsteinCoeffs(SymEngine::RCP<const SymEngine::Basic>& expr, domain* writeBackResultsTo, void(*funcToCallbackAferResult)()){
+void calculateBernsteinCoeffs::findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<domain>* writeBackResultsTo, void(*funcToCallbackAferResult)()){
     refDat.writeBackValsTo = writeBackResultsTo;
     //assert(funcToCallbackAferResult != nullptr);//metal is supposed to check if its nullptr
     refDat.funcToCallbackAferResult = funcToCallbackAferResult;
     
-    calculateAndWriteInfoBytes(expr, refDat.subcommandsVec);
-    bindCalculationAndMAXMIN_FINDER_kernels(refDat.subcommandsVec);
-    dispatchResultCopyCommand(refDat.subcommandsVec);
+    calculateAndWriteInfoBytes(expressions);
+    bindCalculationAndMAXMIN_FINDER_kernels();
+    dispatchResultCopyCommand();
+    
+    refDat.subcommandsVec.clear();//clear for future calls
 }
 
 

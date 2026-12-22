@@ -15,7 +15,8 @@ enum class kernels{
     relationEstimation,
     ephemerality_calculations,
     bernstein_coefficient_calculations,
-    bernstein_coeffs_max_min_finder
+    bernstein_coeffs_max_min_finder,
+    bernstein_coeffs_resultGatherer
 };
 
 //all the other funcs queue up commands to this dispatcher, then a submit command is issued.
@@ -97,14 +98,19 @@ struct dataCopyOp{
 private:
         dataCopyOp(spanOfIntakeOrOutputData theSpanGiven, bufferTypes theTypeOfBuffer, bool toReverseCopyDataOrNot = false);
 };
+struct threadgroupDispatchDimensions{
+    int x;
+    int y = 1;
+    int z = 1;
+};
 struct kernelOp{
     friend struct subcommands;
     friend struct subcommandsHelper;
     kernels selectedKernel;
-    int numThreadgroups;
-    int threadsPerThreadgroup;//set automatically through the constexpr struct by the constructor
+    int threadsPerThreadgroup;
+    threadgroupDispatchDimensions dispatchDimensions;
 private:
-        kernelOp(kernels givenKernel, int numberOfThreadgroupsForThisKernel, int theThreadsToRunPerThreadgroupInThisKernel);
+        kernelOp(kernels givenKernel, threadgroupDispatchDimensions dimensionsForDispatch, int theThreadsToRunPerThreadgroupInThisKernel);
 };
 
 struct subcommands{
@@ -126,7 +132,7 @@ public:
         vecToAppendTo.push_back(newDataCopyOperation);
     };
     
-    static void appendKernelOp(kernels givenKernel, int numberOfThreadgroupsForThisKernel, int theThreadsToRunPerThreadgroupInThisKernel, std::vector<subcommands>& vecToAppendTo);
+    static void appendKernelOp(kernels givenKernel, threadgroupDispatchDimensions specifiedGridDimensions, int theThreadsToRunPerThreadgroupInThisKernel, std::vector<subcommands>& vecToAppendTo);
 };
 
 

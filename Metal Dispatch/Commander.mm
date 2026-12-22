@@ -23,6 +23,7 @@ id<MTLComputePipelineState> relationEstimation_CompPipeState = nil;
 id<MTLComputePipelineState> syntheticsPreprocessing_CompPipeState = nil;
 id<MTLComputePipelineState> bernsteinCalc_CompPipeState = nil;
 id<MTLComputePipelineState> findMaxMinBernstenCoeffs_CompPipeState = nil;
+id<MTLComputePipelineState> gatherMinMaxResults_CompPipeState = nil;
 //add bernstein coeffs and ephemerality later...
 
 id<MTLCommandQueue> commdQueue = nil;
@@ -116,13 +117,16 @@ static void instructionExecute(id<MTLCommandBuffer> commdBuffer, std::vector<sub
                 case kernels::bernstein_coeffs_max_min_finder:
                     [commandEncoder setComputePipelineState:findMaxMinBernstenCoeffs_CompPipeState];
                     break;
+                case kernels::bernstein_coeffs_resultGatherer:
+                    [commandEncoder setComputePipelineState:gatherMinMaxResults_CompPipeState];
+                    break;
                     
                 default://must be an illegal enum val
                     throw std::runtime_error("Illegal enum val provided for kernel Op to perform in metal!!!");
                     break;
             }
             
-            [commandEncoder dispatchThreadgroups:MTLSizeMake((NSUInteger)kernelInfo.numThreadgroups, 1, 1) threadsPerThreadgroup:MTLSizeMake((NSUInteger)kernelInfo.threadsPerThreadgroup, 1, 1)];
+            [commandEncoder dispatchThreadgroups:MTLSizeMake((NSUInteger)kernelInfo.dispatchDimensions.x, (NSUInteger)kernelInfo.dispatchDimensions.y, (NSUInteger)kernelInfo.dispatchDimensions.z) threadsPerThreadgroup:MTLSizeMake((NSUInteger)kernelInfo.threadsPerThreadgroup, 1, 1)];
             [commandEncoder endEncoding];
             
             instructionExecute(commdBuffer, instructions, indexInInstructions+1, addCompletedHandlerFunc);//INDEX+1 IS CRUCIAL TO NO INFINI-LOOP!
@@ -133,7 +137,7 @@ static void instructionExecute(id<MTLCommandBuffer> commdBuffer, std::vector<sub
         
             [commdBuffer addCompletedHandler:^(id<MTLCommandBuffer> cmdBfr) {
                 if(commdBuffer.status == MTLCommandBufferStatusError){
-                    NSLog(@"Command buffer failed! Here's why... %@", commdBuffer.error);
+                    //NSLog(@"Command buffer failed! Here's why... %@", commdBuffer.error);
                 }
                 assert(cmdBfr.status != MTLCommandBufferStatusError);//shouldnt be error. if error then abort.
                 //perform requested func
@@ -143,8 +147,8 @@ static void instructionExecute(id<MTLCommandBuffer> commdBuffer, std::vector<sub
                 }
                 //wake worker threads...
             }];
-        [commdBuffer commit];
         
+        [commdBuffer commit];
         [commdBuffer waitUntilCompleted];//change later when needed, this is for testing purposes
     }
 }
@@ -157,16 +161,20 @@ void MetalCommander::MetalCommanderSetup(){
     commdQueue = [device newCommandQueue];
     NSError *error = nil;
     
-    NSString *libraryPath =
-        @"/Users/anshudiya/Library/Developer/Xcode/DerivedData/Amethyne-cpwpooyxjtgjhtfnwcbfozactvrf/Build/Products/Debug/default.metallib";
-
-    NSURL *libraryURL = [NSURL fileURLWithPath:libraryPath];
+    NSBundle *projectBundle =
+        [NSBundle bundleForClass:[MetalBundleLocator class]];
+    NSString *productsDirectory =
+        [projectBundle.bundlePath stringByDeletingLastPathComponent];
+    NSString *libraryPath = [productsDirectory stringByAppendingPathComponent:@"default.metallib"];//@"/Users/anshudiya/Library/Developer/Xcode/DerivedData/Amethyne-cpwpooyxjtgjhtfnwcbfozactvrf/Build/Products/Debug/default.metallib";
+    NSURL *libraryURL = [NSURL fileURLWithPath:libraryPath];//[NSURL fileURLWithPath:libraryPath];
+    NSLog(@"Metal library path: %@", libraryPath);
+    assert([[NSFileManager defaultManager] fileExistsAtPath:libraryPath]);
     
-    NSBundle *projectBundle = [NSBundle bundleForClass:[MetalBundleLocator class]];
+
     NSLog(@"Bundle path: %@", projectBundle.bundlePath);
     
     id<MTLLibrary> testLib = [device newLibraryWithURL:libraryURL error:&error];
-    //[device newDefaultLibraryWithBundle:projectBundle error:&error];
+    [device newDefaultLibraryWithBundle:projectBundle error:&error];
 
         if (!testLib) {
             NSLog(@"Failed to load Metal library: %@", error);
@@ -181,11 +189,13 @@ void MetalCommander::MetalCommanderSetup(){
     id<MTLFunction> syntheticsPreprocessor = [testLib newFunctionWithName:@"syntheticsPreprocesser"];
     id<MTLFunction> bernsteinCoeffsCalc = [testLib newFunctionWithName:@"Bernstein_Coeffs_Filler"];
     id<MTLFunction> maxMinBernsteinCoeffsFinder = [testLib newFunctionWithName:@"findMaxAndMinCoeffInBuffer"];
+    id<MTLFunction> bernsteinCoeffsResultsGatherer = [testLib newFunctionWithName:@"gatherMinMaxResults"];
 
     relationEstimation_CompPipeState = [device newComputePipelineStateWithFunction:relationEstimation error:&error];
     syntheticsPreprocessing_CompPipeState = [device newComputePipelineStateWithFunction:syntheticsPreprocessor error:&error];
     bernsteinCalc_CompPipeState = [device newComputePipelineStateWithFunction:bernsteinCoeffsCalc error:&error];
     findMaxMinBernstenCoeffs_CompPipeState = [device newComputePipelineStateWithFunction:maxMinBernsteinCoeffsFinder error:&error];
+    gatherMinMaxResults_CompPipeState = [device newComputePipelineStateWithFunction:bernsteinCoeffsResultsGatherer error:&error];
     //add ephemerality laer...
     
     
@@ -232,7 +242,7 @@ void MetalCommander::MetalCommanderSetup(){
 void MetalCommander::CommanderExecute(metalDispatchCommand commandToExecute, LieutenantPasskey passkey, void(*addCompletedHandlerFunc)()){
     if(!hasBeenSetup){MetalCommanderSetup(); hasBeenSetup = true;}//only set up once
     
-    MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
+    /*MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
     MTLCaptureDescriptor *captureDescriptor = [[MTLCaptureDescriptor alloc] init];
     captureDescriptor.captureObject = commdQueue;
     captureDescriptor.destination = MTLCaptureDestinationGPUTraceDocument;
@@ -243,23 +253,23 @@ void MetalCommander::CommanderExecute(metalDispatchCommand commandToExecute, Lie
     
     NSError *theError = nil;
     
-    if([captureManager startCaptureWithDescriptor:captureDescriptor error:&theError]){
+    if([captureManager startCaptureWithDescriptor:captureDescriptor error:&theError]){*/
         
     id<MTLCommandBuffer> commdBuffer = [commdQueue commandBuffer];
-    //id<MTLComputeCommandEncoder> cmdEncoder = [commdBuffer computeCommandEncoder];
+    /*id<MTLComputeCommandEncoder> cmdEncoder = [commdBuffer computeCommandEncoder];
     
-    /*[cmdEncoder setBuffer:SharedMetadataBuffer offset:0 atIndex:0];//[[buffer(0)]]
+    [cmdEncoder setBuffer:SharedMetadataBuffer offset:0 atIndex:0];//[[buffer(0)]]
     [cmdEncoder setBuffer:OutputBuffer offset:0 atIndex:1];//[[buffer(1)]]
     [cmdEncoder setBuffer:InputBuffer offset:0 atIndex:2];//[buffer(2)]]
     [cmdEncoder setBuffer:InputMetadataBuffer offset:0 atIndex:3];//[[buffer(3)]]*/
     
         instructionExecute(commdBuffer, commandToExecute.commands, 0, addCompletedHandlerFunc);//recursive func that does logic for all the commands
         
-        [captureManager stopCapture];
+        /*[captureManager stopCapture];
         NSLog(@"Captured at: %@", tracePath);
     }else{
-        NSLog(@"Failed to capture: %@", theError);
-    }
-    NSLog(@"Finished capture.");
+       NSLog(@"Failed to capture: %@", theError);
+    }*/
+    //NSLog(@"Finished capture.");
 }
 

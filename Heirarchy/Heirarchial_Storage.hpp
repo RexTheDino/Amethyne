@@ -7,11 +7,21 @@
 
 #pragma once
 
-#ifndef Heirarchial_Storage_hpp
-#define Heirarchial_Storage_hpp
-
 #include "Symbolic_representation_logic.hpp"
 #include "Relations_Header.hpp"
+
+template <typename baseType, std::size_t Extent>
+auto spanToVec(std::span<baseType, Extent> providedSpan){ using nonConstBase = std::remove_const_t<baseType>;
+    return std::vector<nonConstBase>(providedSpan.begin(), providedSpan.end());
+}
+/*template <typename baseType, std::size_t Extent>
+auto spanToVec(std::span<baseType, Extent> providedSpan) {
+    using CleanType = std::remove_const_t<baseType>;
+    static_assert(std::is_copy_constructible_v<CleanType>, "Dataset is not copyable!");
+    return std::vector<CleanType>(providedSpan.begin(), providedSpan.end());
+}*/
+
+
 
 
 struct symbolicVariable{
@@ -22,7 +32,7 @@ public:
     symbolicVariable(std::string program_name, SymEngine::RCP<const SymEngine::Basic> assigned_expression);
     void modifyExpression(SymEngine::RCP<const SymEngine::Basic> theExpression);
     SymEngine::RCP<const SymEngine::Basic> returnExpression() const;
-    std::string returnProgramName();
+    std::string returnProgramName() const;
 };
 
 //contains all the variables in a certain momentum.
@@ -34,23 +44,29 @@ public:
     MomentumStorage(uint16_t momentum);//reserves space for expressions
     MomentumStorage();//initializes with momentum of 0
     void appendSymbolicVariable(symbolicVariable varToAppend);
-    symbolicVariable* returnExpressionOfRequestedVariable(std::string variableName);//returns nullptr if variable doesnt exist
+    const symbolicVariable* returnExpressionOfRequestedVariable(std::string variableName) const;//returns nullptr if variable doesnt exist
     std::span<const symbolicVariable> returnSpanOfExpressions() const;
     uint16_t returnMomentum() const;
 };
 
 class Expression_Storage{
     std::vector<MomentumStorage> momenti;//every expression categorized by momentum!!!
+    std::vector<MomentumStorage> goals = std::vector<MomentumStorage>(1);//max momentum.
+    
+    class synth_Stress_Tester{
+        
+    } stressTest;
 public:
     Expression_Storage();//reserves space for the expressions
     SymEngine::RCP<const SymEngine::Basic> returnMasterExpression();//returns master expression NOT in terms of the underling goals but all the relationships that have been found with respect to the underling goals!!
     
     //for non-synthetic vars simply dont add the dataset parameter
     //momentum is evaluated as time goes on
-    bool appendSymbolicVar(uint16_t tagOfVar, std::span<Dataset> dSetsRelatedToVar);
+    std::vector<std::pair<uint, bool>> evalTestDsetsAndAppendSymbolicVars(uint16_t tagOfVar, std::span<Dataset> dSetsRelatedToVar, std::optional<std::vector<std::pair<std::vector<synthVarAddon>, uint>>> addonsAndCorrespondingSynthTags, std::optional<std::vector<std::pair<std::span<float>, uint>>> correspondingSynthDat);
+    void appendGoal(uint16_t tagOfGoal);
     uint16_t returnMomentumOfRequestedVariable(std::string variableName);
-    //const symbolicVariable& returnSymbolicVarFromRequestedMomentum(uint16_t requested_momentum);
-    std::span<const MomentumStorage> returnStoredMomenti() const;//returns all the stored momenti in a non-modifiable span.
+    std::string returnProgNameOfSymbolicVarOneAboveRequestedMomentum(uint16_t requested_momentum);//if no such variable exists one above the requested momentumr eturns a goal variable
+    std::span<const MomentumStorage> returnStoredMomenti() const;//returns all the stored momenti in a non-modifiable span. doesnt return goals tho.
+    const SymEngine::RCP<const SymEngine::Basic> returnExprForVar(std::string progNameOfVar) const;//if var does not exist in sotrage yet returns a nullptr
 };
 
-#endif /* Heirarchial_Storage_hpp */
