@@ -133,7 +133,7 @@ kernel void derivedDiffs(device relationshipResult* resultOutBuffer [[buffer(1)]
                          unsigned short simd_thread_id [[thread_index_in_simdgroup]], unsigned short quadgroup_id [[thread_index_in_quadgroup]]){
     
     const float epsilon = 0.001;
-    const float cutoffThreshold = 1.2f; const float cutoffMADthreshold = 0.4f; const float cutoffMADthresholdQuadratic = 0.55f; const float cutoffMADthresholdCubic = 0.85f;//modified to suit MAD
+    const float cutoffThreshold = 1.2f; const float cutoffMADthreshold = 0.4f; const float cutoffMADthresholdQuadratic = 0.55f; const float cutoffMADthresholdCubic = 0.7f;//modified to suit MAD
     const int numThreadsPerSimdGroup = 64;
     varTags varData;
     uint16_t pointsPerVar = RelationConstructionMetadata::points_per_var;
@@ -145,13 +145,15 @@ kernel void derivedDiffs(device relationshipResult* resultOutBuffer [[buffer(1)]
     
     //x is var1, y is var 2
     float y1 = 0.0f; float x1 = 0.0f;
+    for(uint d = 0; d < pointsPerVar/64; d++){
         //strided access instead of averaging
-            float2 newPair;
-            newPair.x = variableData[var1Start + (simd_thread_id*(pointsPerVar/64)) +(pointsPerVar/64)];
-            newPair.y = variableData[var2Start + (simd_thread_id*(pointsPerVar/64)) +(pointsPerVar/64)];
-            bitonicSort(newPair, simd_thread_id);
-            x1 += newPair.x;
-            y1 += newPair.y;
+        float2 newPair;
+        newPair.x = variableData[var1Start + (simd_thread_id*(pointsPerVar/64)) +d];
+        newPair.y = variableData[var2Start + (simd_thread_id*(pointsPerVar/64)) +d];
+        bitonicSort(newPair, simd_thread_id);
+        x1 += newPair.x;
+        y1 += newPair.y;
+    }
             
     y1 /= (pointsPerVar/64);
     x1 /= (pointsPerVar/64);
@@ -175,7 +177,8 @@ kernel void derivedDiffs(device relationshipResult* resultOutBuffer [[buffer(1)]
             fDiff = select(y2_y1/x2_x1, 0.0f, (simd_thread_id+1) > 63U);}
         {float range = (simd_max(fDiff)-simd_min(fDiff));float mean = simd_sum(fDiff)/(64-2);
          range = (abs(range) >= abs(epsilon)) ? range : range + epsilon; mean = (abs(mean) >= abs(epsilon)) ? mean : mean+epsilon;
-         float stdDev = sqrt(simd_sum(pow(fDiff-mean, 2.0f))/(numThreadsPerSimdGroup-1));//-1 to account for n-1 differences*/
+            float distFromMean = select(fDiff -mean, 0.0f, (simd_thread_id+1) > 63U);
+         float stdDev = sqrt(simd_sum(pow(distFromMean, 2.0f))/(numThreadsPerSimdGroup-1));//-1 to account for n-1 differences*/
             ratio =  stdDev/abs(mean);//find the min ratio by calculating both robust mad as well as coefficint of variation
         }
         if(ratio <= cutoffThreshold && abs(ratio) > abs(epsilon)){ //ratio needs to be constant but not 0
@@ -206,7 +209,8 @@ kernel void derivedDiffs(device relationshipResult* resultOutBuffer [[buffer(1)]
         float mean = simd_sum(sDiff)/(64-3);//to account for n-2 differences surviving
         mean = (abs(mean) >= abs(epsilon)) ? mean : mean+epsilon;
         range = (abs(range) >= abs(epsilon)) ? range : range+epsilon;
-        float stdDev = sqrt(simd_sum(pow(sDiff-mean, 2.0f))/(numThreadsPerSimdGroup-2));
+        float distFromMean = select(sDiff -mean, 0.0f, (simd_thread_id+1) > 62U);
+        float stdDev = sqrt(simd_sum(pow(distFromMean, 2.0f))/(numThreadsPerSimdGroup-2));
         ratio = stdDev/abs(mean);//find the min ratio by calculating both robust mad as well as coefficint of variation
         if(ratio <= cutoffThreshold && abs(ratio) > abs(epsilon)){ //ratio needs to be constant but not 0
             if(simd_thread_id == 5){
@@ -231,7 +235,8 @@ kernel void derivedDiffs(device relationshipResult* resultOutBuffer [[buffer(1)]
         float range = (simd_max(tDiff)-simd_min(tDiff));
         mean = (abs(mean) >= abs(epsilon)) ? mean : mean+epsilon;
         range = (abs(range) >= abs(epsilon)) ? range : range+epsilon;
-        float stdDev = sqrt(simd_sum(pow((tDiff-mean),2.0f))/(numThreadsPerSimdGroup-3));
+        float distFromMean = select(tDiff -mean, 0.0f, (simd_thread_id+1) > 61U);
+        float stdDev = sqrt(simd_sum(pow(distFromMean,2.0f))/(numThreadsPerSimdGroup-3));
         ratio = stdDev/abs(mean);//find the min ratio by calculating both robust mad as well as coefficint of variation
         if(ratio <= cutoffThreshold && abs(ratio) > abs(epsilon)){ //ratio needs to be constant but not 0
             if(simd_thread_id == 5){

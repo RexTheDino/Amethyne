@@ -189,7 +189,7 @@ void MetalCommander::MetalCommanderSetup(){
     id<MTLFunction> syntheticsPreprocessor = [testLib newFunctionWithName:@"syntheticsPreprocesser"];
     id<MTLFunction> bernsteinCoeffsCalc = [testLib newFunctionWithName:@"Bernstein_Coeffs_Filler"];
     id<MTLFunction> maxMinBernsteinCoeffsFinder = [testLib newFunctionWithName:@"findMaxAndMinCoeffInBuffer"];
-    id<MTLFunction> bernsteinCoeffsResultsGatherer = [testLib newFunctionWithName:@"gatherMinMaxResults"];
+    id<MTLFunction> bernsteinCoeffsResultsGatherer = [testLib newFunctionWithName:@"gatherMinMaxResults_AndGrevillePts"];
 
     relationEstimation_CompPipeState = [device newComputePipelineStateWithFunction:relationEstimation error:&error];
     syntheticsPreprocessing_CompPipeState = [device newComputePipelineStateWithFunction:syntheticsPreprocessor error:&error];
@@ -242,7 +242,7 @@ void MetalCommander::MetalCommanderSetup(){
 void MetalCommander::CommanderExecute(metalDispatchCommand commandToExecute, LieutenantPasskey passkey, void(*addCompletedHandlerFunc)()){
     if(!hasBeenSetup){MetalCommanderSetup(); hasBeenSetup = true;}//only set up once
     
-    /*MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
+    MTLCaptureManager *captureManager = [MTLCaptureManager sharedCaptureManager];
     MTLCaptureDescriptor *captureDescriptor = [[MTLCaptureDescriptor alloc] init];
     captureDescriptor.captureObject = commdQueue;
     captureDescriptor.destination = MTLCaptureDestinationGPUTraceDocument;
@@ -253,7 +253,7 @@ void MetalCommander::CommanderExecute(metalDispatchCommand commandToExecute, Lie
     
     NSError *theError = nil;
     
-    if([captureManager startCaptureWithDescriptor:captureDescriptor error:&theError]){*/
+    if([captureManager startCaptureWithDescriptor:captureDescriptor error:&theError]){
         
     id<MTLCommandBuffer> commdBuffer = [commdQueue commandBuffer];
     /*id<MTLComputeCommandEncoder> cmdEncoder = [commdBuffer computeCommandEncoder];
@@ -265,11 +265,11 @@ void MetalCommander::CommanderExecute(metalDispatchCommand commandToExecute, Lie
     
         instructionExecute(commdBuffer, commandToExecute.commands, 0, addCompletedHandlerFunc);//recursive func that does logic for all the commands
         
-        /*[captureManager stopCapture];
+        [captureManager stopCapture];
         NSLog(@"Captured at: %@", tracePath);
     }else{
        NSLog(@"Failed to capture: %@", theError);
-    }*/
-    //NSLog(@"Finished capture.");
+    }
+    NSLog(@"Finished capture.");
 }
 

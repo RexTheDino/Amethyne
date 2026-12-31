@@ -46,6 +46,20 @@ struct InfoBytes{//mirrors struct found in metal
     const uint32_t nChooseR_vals[12] = {1, 1, 0, 0, 1, 2, 1, 0, 1, 3, 3, 1};
 };*/
 
+struct symbolAndDegree{
+    SymEngine::RCP<const SymEngine::Symbol> symbol;
+    uint8_t degree;
+    symbolAndDegree(SymEngine::RCP<const SymEngine::Basic> derSymbol, uint8_t derDegree);
+    symbolAndDegree() = default;
+};
+
+struct symbolAndIndex{
+    SymEngine::RCP<const SymEngine::Symbol> symbol;
+    int index;
+    symbolAndIndex(SymEngine::RCP<const SymEngine::Symbol> derSymbol, int derIndex);
+    symbolAndIndex() = default;
+};
+
 
 //give it a symEngine expresson and indicate the term to input as well as a pointer to the metal buffer and it writes the require ddata into the metal buffers in metal format. also capable of reading the data
 //*needs to convert existing variables into a polynomial with domain [0,1]!*
@@ -58,18 +72,7 @@ class BernsteinDataConverter{
             varsInOriginalState
         };static inline varConverterStatus STATUS  = varConverterStatus::varsInOriginalState;
         friend class BernsteinDataConverter;
-        struct symbolAndIndex{
-            SymEngine::RCP<const SymEngine::Symbol> symbol;
-            int index;
-            symbolAndIndex(SymEngine::RCP<const SymEngine::Symbol> derSymbol, int derIndex);
-            symbolAndIndex() = default;
-        };
-            struct symbolAndDegree{
-                SymEngine::RCP<const SymEngine::Symbol> symbol;
-                uint8_t degree;
-                symbolAndDegree(SymEngine::RCP<const SymEngine::Basic> derSymbol, uint8_t derDegree);
-                symbolAndDegree() = default;
-            };
+    private:
             //stores the symbol degrees for each term as well as that term's coefficient. one struct per term.
             struct perTermCoefficientAndSymbolDegrees{
                 std::vector<symbolAndDegree> symbol_Degrees;
@@ -100,6 +103,7 @@ class BernsteinDataConverter{
     //writes the term degrees and coefficients of the given expression into the provided vector
     static void writePerTermSymbolDegreesAndCoefficientsIntoVector(const SymEngine::RCP<const SymEngine::Basic> &expr, std::vector<perTermCoefficientAndSymbolDegrees>* ptrToVector);
     };
+private:
             //converts a given expression to the compressed bit format of the dimensions required for metal to calculate terms
             static matriceDimensionsAndTheirProduct convertDimensionsOfExpr(const std::vector<helperFuncs::perTermCoefficientAndSymbolDegrees>& ptrToPolynomialInfoVector);
             //converts a given expression's term to the term degrees and coefficient format and fills a vector with the info
@@ -125,14 +129,26 @@ enum class bernsteinCoeffCalculationStatus{
     DISPATCHED_COPY_BACK_CMD,
 };
 
+struct GrevilleAbscessCoords{
+    std::unordered_map<SymEngine::RCP<const SymEngine::Basic>, float, SymEngine::RCPBasicHash, SymEngine::RCPBasicKeyEq> grevilleCoordsMaxCoeff[BernsteinCalculationMetadata::maxVariables];
+    std::unordered_map<SymEngine::RCP<const SymEngine::Basic>, float, SymEngine::RCPBasicHash, SymEngine::RCPBasicKeyEq> grevilleCoordsMinCoeff[BernsteinCalculationMetadata::maxVariables];
+};
+
+struct minMaxCoeffsAndGrevillePts{
+    float minCoeff;
+    float maxCoeff;
+    GrevilleAbscessCoords grevillePts;
+};
+
 struct bernsteinCoeffsReferenceData{
     std::vector<subcommands> subcommandsVec;
     std::vector<uint32_t> productOfAllDimensions;//for the number of threadgroups. each eleement contains the product of all dimensions for hte polynomial corresponding to that element.
     std::vector<uint16_t> numTerms;//the number of total terms in the polynomial being calculated for. each eleemtn in the vector corresponds to a different polynomial.
-    std::vector<domain>* writeBackValsTo = nullptr;//to be filled by the public func. this is the space that the caller wants to record the domain results in.
+    std::vector<minMaxCoeffsAndGrevillePts>* writeBackValsTo = nullptr;//to be filled by the public func. this is the space that the caller wants to record the domain results in.
     
     //THE INFO VEC CONTAINS IN THE FORMAT METAL REQUIRES THE SPAN OF THE INFOBYTE DATA PADDED TO THE KERNEL ALIGENEMENT REQUIREMENTS!
     std::vector<std::array<InfoBytes, BernsteinCalculationMetadata::maxNumberOfTerms>> metalInfVec;
+
     void(*funcToCallbackAferResult)();
 };
 
@@ -148,5 +164,5 @@ private:
     void dispatchResultCopyCommand();//also dispatches command to copy back into result variable
     
 public:
-    void findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<domain>* writeBackResultsTo, void(*funcToCallbackAferResult)());
+    void findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<minMaxCoeffsAndGrevillePts>* writeBackResultsTo, void(*funcToCallbackAferResult)());
 };

@@ -82,10 +82,13 @@ numAddonsPerTestSynth synthVarGen::createAndWriteSynthVars(uint16_t numVarsToCre
         assert(tagsToPickFrom.size() == numAddons);
         
         int32_t previousTag = -1;
+        int32_t sameTagStreakCounter = 0; //so it doesnt get stuck in infinite loop if only one tag to test is present
+        const int32_t sameTagStreakMax = 3;
         for(int j = 0; j < numAddons; j++){
             //the addon is assigned a tag from teh testing tag naming system. the tag is converted to the testing tag system before proceeding.
             uint16_t tag = Nucleus.tagAssigner.testTagManager.realTagToTestTag(tagsToPickFrom[j]);//Nucleus.tagAssigner.testTagManager.testSynthTagCounterpartOfRealTag(tagsToPickFrom[j]);
-            if(j != 0){if(tag == previousTag){tagsToPickFrom = Nucleus.coldStorage.returnRandTags(numAddons); j--; continue;}}//if selected same tag as last time rerun the thing with new random tags.
+            if(j != 0){if(tag == previousTag && sameTagStreakCounter < sameTagStreakMax){tagsToPickFrom = Nucleus.coldStorage.returnRandTags(numAddons); j--; sameTagStreakCounter++; continue;}}//if selected same tag as last time rerun the thing with new random tags.
+            sameTagStreakCounter = 0;
                 previousTag = tag;
             uint16_t morphOpsCount = static_cast<uint16_t>(morphOps::count);
             uint16_t modOpsCount = static_cast<uint16_t>(modOps::count);

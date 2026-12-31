@@ -2,7 +2,7 @@
 //  Equation_Form_Converter.cpp
 //  Amethyne
 //
-//  Created by AnshuDiya on 11/7/26.
+//  Created by RexTheDino on 11/7/26.
 //
 
 #include "Equation_Form_Converter.hpp"
@@ -27,7 +27,7 @@ InfoBytes::InfoBytes(){
     dimensionsOneThruFour = 0; dimensionsFourThruEight = 0; degreesOneThruFour = 0; degreesFourThruEight = 0; coefficient = -69.420;
 }
 
-BernsteinDataConverter::helperFuncs::symbolAndDegree::symbolAndDegree(SymEngine::RCP<const SymEngine::Basic> derSymbol, uint8_t derDegree){
+symbolAndDegree::symbolAndDegree(SymEngine::RCP<const SymEngine::Basic> derSymbol, uint8_t derDegree){
     if(is_a<Symbol>(*derSymbol)){
         auto decastedVar = rcp_static_cast<const Symbol>(derSymbol);
         symbol = decastedVar;
@@ -37,7 +37,7 @@ BernsteinDataConverter::helperFuncs::symbolAndDegree::symbolAndDegree(SymEngine:
     }
 }
 
-BernsteinDataConverter::helperFuncs::symbolAndIndex::symbolAndIndex(SymEngine::RCP<const SymEngine::Symbol> derSymbol, int derIndex){
+symbolAndIndex::symbolAndIndex(SymEngine::RCP<const SymEngine::Symbol> derSymbol, int derIndex){
     symbol = derSymbol;
     index = derIndex;
 }
@@ -83,7 +83,7 @@ matriceDimensionsAndTheirProduct BernsteinDataConverter::convertDimensionsOfExpr
     }
     int product = 1;
     for(int j = 0; j < maxDimensions.size(); j++){
-        if(maxDimensions[j] == 0){break;}
+        //if(maxDimensions[j] == 0){break;}
         product *= maxDimensions[j]+1;//NEED TO DO PLUS 1 SINCE EVEN AT DEGREE 0 THERE IS A DIMENSION OF 1
     }
     
@@ -122,12 +122,19 @@ void BernsteinDataConverter::convertDegreesAndCoefficientOfExprGivenTerm(const S
 
 
 uint8_t BernsteinDataConverter::helperFuncs::returnSymbolIndice(decltype(SymEngine::free_symbols(std::declval<const SymEngine::Basic>())) &freed_symbols, SymEngine::RCP<const SymEngine::Basic> &derSymbol, std::vector<symbolAndIndex>* ptrToVector){
-    auto correspondingIterator = freed_symbols.find(derSymbol);
+    for(int varCount = 1; const auto& symAndIndex : *ptrToVector){
+        assert(varCount <= BernsteinCalculationMetadata::maxVariables);//8
+        assert(is_a<Symbol>(*derSymbol));
+        if(eq(*symAndIndex.symbol, *derSymbol)){return symAndIndex.index;}
+        varCount++;
+    }
+    throw std::invalid_argument("Symbol not stored in symIndex vector!");
+    /*auto correspondingIterator = freed_symbols.find(derSymbol);
     int correspondingIndex = (int)std::distance(freed_symbols.begin(), correspondingIterator);
     if(correspondingIndex > 7){
         throw std::runtime_error("More than 8 indexes/variables distance in the freed symbols for goal eqn!");
     }
-    return (uint8_t)correspondingIndex;
+    return (uint8_t)correspondingIndex;*/
 }
 
 
@@ -188,9 +195,8 @@ void BernsteinDataConverter::helperFuncs::NodeLogic::multNodeLogic(const SymEngi
             symbolAndDegree symAndDegree(base, rawIntExponent);
             (*ptrToStruct).symbol_Degrees[indexToFill] = symAndDegree;
         }
-        
-            auto SymCoefficient = rcp_static_cast<const RealDouble>(decastedVar->get_coef());
-            (*ptrToStruct).coefficient = (float)eval_double(*SymCoefficient);
+            //auto SymCoefficient = rcp_static_cast<const RealDouble>(decastedVar->get_coef());
+        (*ptrToStruct).coefficient = float(eval_double(*(decastedVar->get_coef())));;
     }else{//if not mul then return
         return;
     }
@@ -284,11 +290,10 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
         result = returnBernsteinAdjustedSymbol(expr);//modify expression in-place--cuz its a symbol, no need to decast
         result = expand(result);
         return result;
-    } else if(is_a<RealDouble>(*expr)){
-        return expr;//if just a constant no change
-    } else if(is_a<Integer>(*expr)){
+    } else if(is_a_Number(*expr)){
         return expr;
     } else{
+        throw std::runtime_error("illegal arg-- no matching node type for expr");
         return RCP<const Basic>();//if not a pow node then return null
     }
 }
@@ -318,6 +323,7 @@ RCP<const Basic> BernsteinDataConverter::helperFuncs::NodeLogic::returnBernstein
 int BernsteinDataConverter::processExpressionForBernsteinCoefficientsCalculation(const SymEngine::RCP<const SymEngine::Basic> &expression, std::vector<InfoBytes>* ptrToInfoByteBuffer){
     
     RCP<const Basic> localCopy = expression;
+    localCopy = expand(localCopy);
     localCopy = helperFuncs::NodeLogic::returnBernsteinAdjustedExpression(expression);
         helperFuncs::STATUS = helperFuncs::varConverterStatus::varsModifiedToBernsteinEquivalents;
     int productOfDimensions = calculateInfoBytes(localCopy, ptrToInfoByteBuffer);
@@ -335,6 +341,7 @@ void calculateBernsteinCoeffs::calculateAndWriteInfoBytes(const SymEngine::vec_b
     refDat.numTerms.clear();
     refDat.subcommandsVec.clear();
     refDat.productOfAllDimensions.clear();
+    refDat.writeBackValsTo->resize(expressions.size());
     auto& subcommandsVec = refDat.subcommandsVec;
     
     //EACH ELEMENT OF THE INFO VEC IS AN ARRAY OF 512 INFOBYTES, REFER TO KERNEL AS TO WHY THIS IS THE CASE
@@ -396,9 +403,10 @@ void calculateBernsteinCoeffs::bindCalculationAndMAXMIN_FINDER_kernels(){
     GPU_lieutenant::addCopyCommand(spanOfMatriceVolume, bufferTypes::SHARED_initializerBuffer);//copy over number of points
     subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_max_min_finder, maxMin_tGroupDimensions, threadsPerGroupForMaxMin, subcommandsVec);
     
-    threadgroupDispatchDimensions resultsGathererDimensions = maxMin_tGroupDimensions;
+    //the last kernel is now useless!
+    /*threadgroupDispatchDimensions resultsGathererDimensions = maxMin_tGroupDimensions;
     int threadsPerGroupForResultGatherer = 64;//but only 2 will execute.
-    subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_resultGatherer, resultsGathererDimensions, threadsPerGroupForResultGatherer, subcommandsVec);
+    subcommandsHelper::appendKernelOp(kernels::bernstein_coeffs_resultGatherer, resultsGathererDimensions, threadsPerGroupForResultGatherer, subcommandsVec);*/
     
     bernCoeffStatus = bernsteinCoeffCalculationStatus::DISPATCHED_KERNEL_OP;
 }
@@ -409,18 +417,18 @@ void calculateBernsteinCoeffs::dispatchResultCopyCommand(){
     assert(refDat.writeBackValsTo != nullptr);//default initialized to nullptr but shouldve been set to somethign valid.
     auto& subcommandsVec = refDat.subcommandsVec;
     
-    std::span<domain> domainSpan(refDat.writeBackValsTo->data(), refDat.writeBackValsTo->size());
-    subcommandsHelper::appendDataCopyOp<domain>(domainSpan, bufferTypes::PRIVATE_outputBuffer, subcommandsVec);//data copy op only looks at span for size and not where to write to. unlike copyCommand.
+    std::span<minMaxCoeffsAndGrevillePts> resultSpan(refDat.writeBackValsTo->data(), refDat.writeBackValsTo->size());
+    subcommandsHelper::appendDataCopyOp(/*domainSpan*/resultSpan, bufferTypes::PRIVATE_outputBuffer, subcommandsVec);//data copy op only looks at span for size and not where to write to. unlike copyCommand.
     GPU_lieutenant::addMetalCommand(subcommandsVec);
     
-    GPU_lieutenant::addCopyCommand(domainSpan, bufferTypes::PRIVATE_outputBuffer, false, refDat.funcToCallbackAferResult);
+    GPU_lieutenant::addCopyCommand(resultSpan, bufferTypes::PRIVATE_outputBuffer, false, refDat.funcToCallbackAferResult);
     
     bernCoeffStatus = bernsteinCoeffCalculationStatus::DISPATCHED_COPY_BACK_CMD;
     
     //still needs to be fired away...
 }
 
-void calculateBernsteinCoeffs::findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<domain>* writeBackResultsTo, void(*funcToCallbackAferResult)()){
+void calculateBernsteinCoeffs::findMaxAndMinBernsteinCoeffs(const SymEngine::vec_basic& expressions, std::vector<minMaxCoeffsAndGrevillePts>* writeBackResultsTo, void(*funcToCallbackAferResult)()){
     refDat.writeBackValsTo = writeBackResultsTo;
     //assert(funcToCallbackAferResult != nullptr);//metal is supposed to check if its nullptr
     refDat.funcToCallbackAferResult = funcToCallbackAferResult;

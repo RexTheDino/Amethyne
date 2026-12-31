@@ -2,7 +2,7 @@
 //  Bernstein_Coefficients.metal
 //  Amethyne
 //
-//  Created by AnshuDiya on 11/8/26.
+//  Created by RexTheDino on 11/8/26.
 //
 
 #include <metal_stdlib>
@@ -157,7 +157,8 @@ constant int maxNumberOfTerms = BernsteinCalculationMetadata::maxNumberOfTerms;/
 
 //fills buffer with bernstein coefficients
 //num threads dispatched is equal to the product of all the dimensions of the matrice.
-kernel void Bernstein_Coeffs_Filler(device const InfoBytes* inputDat[[buffer(2)]], device const bernsteinMetadata* metadatForKernel[[buffer(0)]], device float* outBuffer[[buffer(1)]],
+//OUTPUTS TO BUFFER 3 AKA PRIVATE INSTRUCTION BUFFER!
+kernel void Bernstein_Coeffs_Filler(device const InfoBytes* inputDat[[buffer(2)]], device const bernsteinMetadata* metadatForKernel[[buffer(0)]], device float* outBuffer[[buffer(3)]],
                                     uint3 thread_ID [[thread_position_in_grid]], uint3 tGroup_ID [[threadgroup_position_in_grid]]){
     
     
@@ -213,10 +214,16 @@ struct GrevilleAbscessCoords{
     float grevilleCoordsMinCoeff[BernsteinCalculationMetadata::maxVariables];
 };
 
+struct minMaxCoeffsAndGrevillePts{
+    float minCoeff;
+    float maxCoeff;
+    GrevilleAbscessCoords grevillePts;
+};
+
 //rewrites the very first element with the maximum value found in all the bernstein coefficients
 //EACH y-COORDINATE REPRESENTS A NEW POLYNOMIAL WHOSE COEFFICIENTS WERE CALCULATED
                                                 //overwrites buffer 3 with what it calculates--buffer 3 is NOT a marked output buffer in the GPU dispatch system!
-kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buffer(2)]], device const uint32_t* numPts[[buffer(0)]], device float* outBuffer[[buffer(1)]], device GrevilleAbscessCoords* grevillePtsOutput [[buffer(3)]],
+kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buffer(2)]], device const uint32_t* numPts[[buffer(0)]], device minMaxCoeffsAndGrevillePts* outBuffer[[buffer(1)]], device float* coeffs [[buffer(3)]],
                                        uint32_t simd_id [[thread_index_in_simdgroup]], uint3 tGroup_ID [[threadgroup_position_in_grid]]){
     uint32_t num_points_to_search = numPts[tGroup_ID.y]/64;//CONTAINS THE NUMBER OF POINTS FOR THE MATRIX THIS THREADGROUP IS CALCULATING FOR
     uint32_t remainderPts = numPts[tGroup_ID.y] % 64;//numPts[0] % 64;
@@ -229,8 +236,8 @@ kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buf
     uint indexToReference = startMatrixIndex+(maxLengthOfOneMatrix * tGroup_ID.y);//what indice this thread will start searching from
     for(uint32_t d = 0; d < num_points_to_search; d++){
         float2 previousMinMax = float2(minCoeffFound, maxCoeffFound);
-        maxCoeffFound = max(outBuffer[indexToReference+d], maxCoeffFound);
-        minCoeffFound = min(outBuffer[indexToReference+d], minCoeffFound);
+        maxCoeffFound = max(coeffs[indexToReference+d], maxCoeffFound);
+        minCoeffFound = min(coeffs[indexToReference+d], minCoeffFound);
         
         //update 1d matrix indexes of best max/min found so far if new max or new min found
         current_minCoef_oneD_matrix_index = select(current_minCoef_oneD_matrix_index, startMatrixIndex + d, previousMinMax.x > minCoeffFound);
@@ -242,8 +249,8 @@ kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buf
             uint32_t indexInMatrix = (num_points_to_search*64)+simd_id;
             indexToReference = indexInMatrix+(maxLengthOfOneMatrix * tGroup_ID.y);//start at the index where the threads mustve left off
             
-            maxCoeffFound = max(outBuffer[indexToReference], maxCoeffFound);
-            minCoeffFound = min(outBuffer[indexToReference], minCoeffFound);
+            maxCoeffFound = max(coeffs[indexToReference], maxCoeffFound);
+            minCoeffFound = min(coeffs[indexToReference], minCoeffFound);
             //update 1d matrix indexes of best max/min found so far if new max or new min found
             current_minCoef_oneD_matrix_index = select(current_minCoef_oneD_matrix_index, indexInMatrix, previousMinMax.x > minCoeffFound);
             current_maxCoef_oneD_matrix_index = select(current_maxCoef_oneD_matrix_index, indexInMatrix, previousMinMax.y < maxCoeffFound);
@@ -252,14 +259,16 @@ kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buf
     float2 minMaxOfThisThread = float2(minCoeffFound, maxCoeffFound);
     maxCoeffFound = simd_max(maxCoeffFound);//get the max all threads found
     minCoeffFound = simd_min(minCoeffFound);//get min all the threads found
-    uint minCoeffThread = ctz(simd_vote::vote_t(simd_ballot(minMaxOfThisThread.x == minCoeffFound)));
-    uint maxCoeffThread = ctz(simd_vote::vote_t(simd_ballot(minMaxOfThisThread.y == maxCoeffFound)));
+    ushort minCoeffThread = ctz(simd_vote::vote_t(simd_ballot(minMaxOfThisThread.x == minCoeffFound)));
+    ushort maxCoeffThread = ctz(simd_vote::vote_t(simd_ballot(minMaxOfThisThread.y == maxCoeffFound)));
     current_minCoef_oneD_matrix_index = simd_broadcast(current_minCoef_oneD_matrix_index, minCoeffThread);
     current_maxCoef_oneD_matrix_index = simd_broadcast(current_maxCoef_oneD_matrix_index, maxCoeffThread);
     
     if(simd_id == 0){ //only one thread writes results
-        //fix this below is UB
-        auto outStruct = grevillePtsOutput[tGroup_ID.y];//should require only a bit elss than 5mb of buffer space, buffer is set to 50 (or 500?) mb
+        
+        minMaxCoeffsAndGrevillePts outStruct;
+        outStruct.minCoeff = minCoeffFound;
+        outStruct.maxCoeff = maxCoeffFound;
         
         InfoBytes rawBytes = infoByteDat[(maxNumberOfTerms * tGroup_ID.y)];
         dimensionsAndVarInfo matrixDimensionsAndCoords, minGrevilleCoords, maxGrevilleCoords;
@@ -271,33 +280,30 @@ kernel void findMaxAndMinCoeffInBuffer(device const InfoBytes* infoByteDat [[buf
         for(uint i = 0; i < BernsteinCalculationMetadata::maxVariables; i++){
             int maxDimensionOfVar = matrixDimensions[i];
             float minGrevilleCoord, maxGrevilleCoord;
-            if(maxDimensionOfVar != 0){
+            if(maxDimensionOfVar != 1){
                 float minMatrixCoordinate = minGrevilleCoords.coords.dimensions[i];
                 float maxMatrixCoordinate = maxGrevilleCoords.coords.dimensions[i];
-                minGrevilleCoord = minMatrixCoordinate / maxDimensionOfVar;
-                maxGrevilleCoord = maxMatrixCoordinate / maxDimensionOfVar;
+                minGrevilleCoord = minMatrixCoordinate / float(maxDimensionOfVar - 1);
+                maxGrevilleCoord = maxMatrixCoordinate / float(maxDimensionOfVar - 1);
             }else{
                 minGrevilleCoord = INFINITY;//act as sentinel values and also keep the arrays completely filled
                 maxGrevilleCoord = -INFINITY;
             }
             
-            outStruct.grevilleCoordsMinCoeff[i] = minGrevilleCoord;
-            outStruct.grevilleCoordsMaxCoeff[i] = maxGrevilleCoord;
+            outStruct.grevillePts.grevilleCoordsMinCoeff[i] = minGrevilleCoord;
+            outStruct.grevillePts.grevilleCoordsMaxCoeff[i] = maxGrevilleCoord;
         }
         
-        grevillePtsOutput[tGroup_ID.y] = outStruct;
+        outBuffer[tGroup_ID.y] = outStruct;
         
-        outBuffer[(tGroup_ID.y * maxLengthOfOneMatrix) +1] = maxCoeffFound;//fill odd element of out buffer with the max coefficient found for his polynomial
-        outBuffer[(tGroup_ID.y * maxLengthOfOneMatrix)] = minCoeffFound;//filled in format min,max
+        //old logic
+        //outBuffer[(tGroup_ID.y * maxLengthOfOneMatrix) +1] = maxCoeffFound;//fill odd element of out buffer with the max coefficient found for his polynomial
+        //outBuffer[(tGroup_ID.y * maxLengthOfOneMatrix)] = minCoeffFound;//filled in format min,max
     }
 }
-                            
-struct minMaxCoeffsAndGrevillePts{
-    float minCoeff;
-    float maxCoeff;
-    GrevilleAbscessCoords grevillePts;
-};
 
+
+//the kernel below might be useless now...
 //LAUNCHED WITH THE SAME DIMENSIONS AS THE MAX_MIN KERNEL!
 kernel void gatherMinMaxResults_AndGrevillePts(device float* outBuffer [[buffer(1)]],device GrevilleAbscessCoords* grevillePtsOutput [[buffer(3)]], uint3 tGroup_ID [[threadgroup_position_in_grid]], uint32_t simd_id [[thread_index_in_simdgroup]]){
     float max = simd_id == 0 ? outBuffer[(tGroup_ID.y * maxLengthOfOneMatrix) +1] : -INFINITY;

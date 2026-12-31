@@ -33,7 +33,7 @@
 struct dataLog;
 struct domain;
 
-const float rangeOfOutlierFilterIQR = 0.92f;
+const float rangeOfOutlierFilterIQR = 0.98f;
 
 
 //#include "Initialization_Data_header.hpp"
@@ -108,17 +108,19 @@ class Relation_Equation_Constructor{
     friend struct relationConstructionTester;
     
     static const int crossFoldRepetitions = 5;
-    constexpr static const float crossFoldSize = 0.8f;//number of points per cross-fold test
-    constexpr static const float singleTermMinRMSE = 0.75f;//this rmse is in place so that when test datasets are constructed and added to an equation, the very firstdataset tested will always go into the expression no matter what even if its RMSE is terrible in the previous setting. this is to ensure the RMSE isnt absolutely disgusting
+    constexpr static const float crossFoldSize = 0.70f;//number of points per cross-fold test
+    constexpr static const float singleTermMinRMSE = 0.5f;//this rmse is in place so that when test datasets are constructed and added to an equation, the very firstdataset tested will always go into the expression no matter what even if its RMSE is terrible in the previous setting. this is to ensure the RMSE isnt absolutely disgusting
     
-    constexpr static const float rmseThreshold = 0.28f;
-    constexpr static const float perTermMinRMSE_reduction = 0.9f;//how much a single term should shrink the rmse at minimum when tested with adding that temr.
-    constexpr static const float minRankRatio = 0.45f;//minimum rank of result equation as a percentage of the number of terms
+    constexpr static const float rmseThreshold = 0.15f;
+    constexpr static const float prematureReturnRMSE_threshold = 0.45f;//if rmse is greater than this even before cross validation prematurely return
+    constexpr static const float perTermMinRMSE_reduction = 0.8f;//how much a single term should shrink the rmse at minimum when tested with adding that temr as a ratio.
+    constexpr static const float minRankRatio = 0.6f;//minimum rank of result equation as a percentage of the number of terms
+    constexpr static const float rejectionRankDeficiencyThreshold = 0.7f;//what rank deficiency ratio it will reject if it goes under this at the final step
     
-    constexpr static const float immediateRemoveThresholdRMS_percent = 0.01f;//the threshold where a term with a super low rms % gets immediately categorized for validation checks.
-    constexpr static const float RMSthresholdPercentForDeficiencyBasedFlagging = 0.1f;//the threshold percentage where a term gets flagged for potential validation checks based on its jpvt index.
-    static const int pruningAlgorithmBudget = 7;//numTimes algoritthm can run over and over
-    constexpr static const float minRMSEchangeAfterPruning = -0.04f;//how much the RMSE should change after pruning a specific subset of terms (could be just 1) in order for the new equation to be preserved as a ratio of the old rmse.
+    constexpr static const float immediateRemoveThresholdRMS_percent = 0.04f;//the threshold where a term with a super low rms % gets immediately categorized for validation checks.
+    constexpr static const float RMSthresholdPercentForDeficiencyBasedFlagging = 0.185f;//the threshold percentage where a term gets flagged for potential validation checks based on its jpvt index.
+    static const int pruningAlgorithmBudget = 20;//numTimes algoritthm can run over and over
+    constexpr static const float minRMSEchangeAfterPruning = -0.08f;//how much the RMSE should change after pruning a specific subset of terms (could be just 1) in order for the new equation to be preserved as a ratio of the old rmse.
     
         inline static std::vector<float> matriceData;
             inline static std::vector<float> functionWork;//essentially scratch work

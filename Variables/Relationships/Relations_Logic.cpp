@@ -436,6 +436,7 @@ std::pair<std::optional<SymEngine::RCP<const SymEngine::Basic>>, std::vector<Dat
         
     }
     matriceData = matriceCopy; resultsVec = resultsVecCopy;
+    if(root_mean_squared_error > prematureReturnRMSE_threshold){return std::make_pair<std::optional<RCP<const Basic>>, std::vector<Dataset>>(std::nullopt, {});}
     
     float testRMSE = 0.0f;
     std::vector<std::vector<float>> untestedCrossFoldDatStorage;
@@ -647,7 +648,7 @@ std::pair<std::optional<SymEngine::RCP<const SymEngine::Basic>>, std::vector<Dat
     testCrossfoldRMSE(testRMSE, matriceCopy);
     
     auto symbols = free_symbols(*resultExpr);
-    if(systemOfEquations.size() < prePruningSysEqnsSize && testRMSE < prePruningTestRMSE && testRMSE < 0.2f && root_mean_squared_error < 0.25f){
+    if(systemOfEquations.size() < prePruningSysEqnsSize && testRMSE < prePruningTestRMSE && testRMSE < 0.45f && root_mean_squared_error < 0.35f){
         std::cout << "\nRMSE: " << root_mean_squared_error;
         std::cout << "\nC-fold RMSE: " << testRMSE;
         std::cout.flush();
@@ -660,12 +661,12 @@ std::pair<std::optional<SymEngine::RCP<const SymEngine::Basic>>, std::vector<Dat
     
     auto args = resultExpr->get_args();
     //for(const auto& arg : args){std::cout << arg->__str__() << "\n";} std::cout.flush();
-    if(testRMSE < 0.2f && root_mean_squared_error < 0.25f){
+    if(testRMSE < 0.15f && root_mean_squared_error < 0.20f){
         std::cout << "\nLOW TEST RMSE!! T_RMSE: ";std::cout << testRMSE << "RMSE: " << root_mean_squared_error; std::cout << "EQUATION: ";
         std::cout << SymEngine::expand(resultExpr)->__str__();
     }
     
-    if(calculatedRank == systemOfEquations.size() && testRMSE <= rmseThreshold){
+    if(calculatedRank > systemOfEquations.size() * rejectionRankDeficiencyThreshold && testRMSE <= rmseThreshold){
         //update denormalizer to take care of test datasets as well!!!
         resultExpr = expressionDenormalizer.denorm(resultExpr);
         
@@ -673,7 +674,10 @@ std::pair<std::optional<SymEngine::RCP<const SymEngine::Basic>>, std::vector<Dat
         auto args = resultExpr->get_args();
         resultExpr = SymEngine::expand(resultExpr);
         return std::make_pair(resultExpr, dSetsThatClearTesting);
-    }else{return std::make_pair<RCP<const Basic>, std::vector<Dataset>>({}, {});}
+    }else{
+        std::cout << "\nFailed T_RMSE: " << testRMSE <<"\nFailed RMSE: " << root_mean_squared_error << "\n";
+        return std::make_pair<std::optional<RCP<const Basic>>, std::vector<Dataset>>(std::nullopt, {});
+    }
 }
 
 //just a wrapper around the function above for the express purpose of calcualting ocefficients for already existing data

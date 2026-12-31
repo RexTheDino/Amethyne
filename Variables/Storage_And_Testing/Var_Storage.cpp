@@ -18,6 +18,7 @@
 #include "Initialization_Data_header.hpp"
 #include "Nucleus.hpp"
 #include "Equation_Form_Converter.hpp"
+#include "Goal_solver_Header.h"
 
 using namespace std;
 
@@ -285,20 +286,36 @@ uint16_t cold_Storage::SYNTH_VAR_MANAGER::returnTagGivenVarSymbol(const SymEngin
     return iteratorToSymbol->second;
 }
 
+//does nothing for now. the goal rn is to just get the symbolic regression function to actually generate an equation
 void cold_Storage::SYNTH_VAR_MANAGER::updateRangeOfAllSynthVars(){
-    SymEngine::vec_basic expressionsOfSynthVars;
+    /*SymEngine::vec_basic expressionsOfSynthVars;
     for(const auto& syntheticVar : syntheticVariables){
         SymEngine::RCP<const SymEngine::Basic> ExprOfSynth = Nucleus.ExpressionStorage.returnExprForVar(syntheticVar.returnName());
         expressionsOfSynthVars.push_back(ExprOfSynth);
     }
     calculateBernsteinCoeffs calcTheRange;
     std::vector<domain> rangeOfSynths(expressionsOfSynthVars.size(), domain(-69.420f, 69.420f));
-    calcTheRange.findMaxAndMinBernsteinCoeffs(expressionsOfSynthVars, &rangeOfSynths, nullptr);
+    std::vector<minMaxCoeffsAndGrevillePts> outputVec(rangeOfSynths.size());
+    calcTheRange.findMaxAndMinBernsteinCoeffs(expressionsOfSynthVars, &outputVec, nullptr);
+    assert(outputVec.size() == rangeOfSynths.size());//the bernstein logic modifies the outputVec to be the required size which should be the # of domains/vars
+    for(int u = 0;const auto& synth : syntheticVariables){
+        std::vector<synthVarAddon> synthAddons;
+        for(const auto& permAddon : synth.returnLinkedAddons()){
+            synthAddons.push_back(synthVarAddon(permAddon.returnAddonMorphOp(), permAddon.returnAddonModOp(), permAddon.returnAddonTag()));
+        }
+        ** ascension to find max **
+        auto exprOfSynth = synthetic_parser::synthParser(synthAddons);
+        std::vector<gradientAscenderDatInitializer> initializationDat;
+        for(const auto& sym : SymEngine::free_symbols(*exprOfSynth)){
+            //grad
+        }
+        **                       **
+    }
     
     auto passkeyToUpdateRange = synthVar::RangeUpdatePasskey();
     for(int i = 0; i < syntheticVariables.size(); i++){
         syntheticVariables[i].updateRange(rangeOfSynths[i], passkeyToUpdateRange);
-    }
+    }*/
 }
 
 /*void cold_Storage::SYNTH_VAR_MANAGER::updateNewSynthVarRange(newSynthVarPtr returnValFromAddingSynth, addSyntheticPasskey derPasskey) {

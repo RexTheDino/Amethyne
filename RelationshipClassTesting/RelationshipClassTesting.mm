@@ -22,6 +22,9 @@
 #include <random>
 #include "Basketball_Launch.hpp"
 #include "symengine/lambda_double.h"
+#include "Spring-boxing_LOGIC.hpp"
+
+#include "MLPACK_TESTER.hpp"
 
 @interface RelationshipClassTesting : XCTestCase
 
@@ -43,6 +46,18 @@ struct domainAndVecOfProgNames{
     domain theDomain;
     std::vector<std::string> theProgramNames;
     domainAndVecOfProgNames(domain providedDomain, std::vector<std::string> providedProgNames): theDomain{providedDomain}, theProgramNames{providedProgNames}{}
+};
+
+struct progNamesAndTestDat{
+    
+    std::vector<double> fittedAngleDat;
+    std::vector<double> fittedVelocityDat;
+    std::vector<double> fittedGoalDistDat;
+    
+    std::vector<double> testDatAngle;
+    std::vector<double> testDatVel;
+    std::vector<double> testDatGoal;
+    std::array<std::string, 3> progNames;
 };
 
 struct trackerTester{
@@ -82,29 +97,34 @@ struct trackerTester{
         return returnStruct;
     }
     
-    static void simulateBasketballArena(int numTimesToSimulate){
-        basketballArena theArena; theArena.goalPos = 100.0f; theArena.goalRadius = 1.0f;
+    static progNamesAndTestDat simulateBasketballArena(int numTimesToSimulate, std::string nameOfGoal, std::string nameOfAngle, std::string nameOfVel){
+        basketballArena theArena; theArena.goalPos = 43.0f; theArena.goalRadius = 1.0f;
         varCreation variableCreator;
         domain domainOfAngle(0.0f, 1.5707f);
         domain domainOfVelocity(0.0f,20.0f);
         domain domainOfDistFromGoal(0.0f, 1000000.0f);
         
-        variableCreator.createAction("angleToShootAt", domainOfAngle.min, domainOfAngle.max);
-        variableCreator.createAction("speedToShootAt", domainOfVelocity.min, domainOfVelocity.max);
+        progNamesAndTestDat returnStruct;
+        returnStruct.fittedAngleDat.resize(RelationConstructionMetadata::points_per_var);
+        returnStruct.fittedVelocityDat.resize(RelationConstructionMetadata::points_per_var);
+        returnStruct.fittedGoalDistDat.resize(RelationConstructionMetadata::points_per_var);
+        
+        variableCreator.createAction(nameOfAngle, domainOfAngle.min, domainOfAngle.max);
+        variableCreator.createAction(nameOfVel, domainOfVelocity.min, domainOfVelocity.max);
         //variableCreator.createMetric("yVelocity", domainOfVelocity.min, domainOfVelocity.max);
         //variableCreator.createMetric("xVelocity", domainOfVelocity.min, domainOfVelocity.max);
-        variableCreator.addGoal("distanceFromGoal", domainOfDistFromGoal.min, domainOfDistFromGoal.max);
+        variableCreator.addGoal(nameOfGoal, domainOfDistFromGoal.min, domainOfDistFromGoal.max);
         //variableCreator.createMetric("distanceFromGoal", domainOfDistFromGoal.min, domainOfDistFromGoal.max);
         
         std::uniform_real_distribution<float> angleDistr(domainOfAngle.min, domainOfAngle.max);
         std::uniform_real_distribution<float> speedDistr(domainOfVelocity.min, domainOfVelocity.max);
         
         std::vector<progNameAndDat> basketballData;
-        std::string angleVarProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("angleToShootAt");
-        std::string velocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("speedToShootAt");
+        std::string angleVarProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName(nameOfAngle);
+        std::string velocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName(nameOfVel);
         //std::string xVelocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("xVelocity");
         //std::string yVelocityProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("yVelocity");
-        std::string distFromGoalProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("distanceFromGoal");
+        std::string distFromGoalProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName(nameOfGoal);
         
         for(int i = 0; i < numTimesToSimulate; i++){
             for(int u = 0; u < RelationConstructionMetadata::points_per_var; u++){
@@ -122,12 +142,48 @@ struct trackerTester{
                 //basketballData.push_back(progNameAndDat(yVelocityProgName, yVel));
                 basketballData.push_back(progNameAndDat(distFromGoalProgName, distFromGoal));
                 
-                
-                
-                
                 std::span<progNameAndDat> spanOfDat(basketballData.begin(), basketballData.end());
                 Nucleus.logsManager.logDat(spanOfDat);
+                
+                returnStruct.fittedAngleDat[u] = angleSelected;
+                returnStruct.fittedVelocityDat[u] = velocitySelected;
+                returnStruct.fittedGoalDistDat[u] = distFromGoal;
             }
+        }
+        returnStruct.progNames = {distFromGoalProgName, angleVarProgName, velocityProgName};
+        for(int u = 0; u < RelationConstructionMetadata::points_per_var; u++){
+            float angle = angleDistr(Amethyne_rand);
+            float vel = speedDistr(Amethyne_rand);
+            float distFromGoal = motionCalculation::returnDistFromGoal(angle, vel, theArena.goalPos, theArena.goalRadius);
+            returnStruct.testDatAngle.push_back(angle);
+            returnStruct.testDatVel.push_back(vel);
+            returnStruct.testDatGoal.push_back(distFromGoal);
+        }
+        return returnStruct;
+    }
+    
+    static void simulateSpringBoxer(){
+        springSimulator sim;
+        double punchSpeed = 2.0;
+        double gloveMass = 1.0;
+        double springConst = 40.0;
+        double springMass = 0.1;
+        double datSize = RelationConstructionMetadata::points_per_var;
+        dataStruct generatedDat = sim.generateSpringDat(punchSpeed, gloveMass, springConst, springMass, datSize);
+        
+        varCreation varCreator;
+        varCreator.addGoal("Max_Displacement", 0.0f, 1000.0f);
+        varCreator.createMetric("timeBetweenHits", 0.01, 100.0);
+        
+        std::vector<progNameAndDat> springBoxerDat;
+        std::string displProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("Max_Displacement");
+        std::string timeProgName = Nucleus.coldStorage.returnProgName_given_UserAlottedName("timeBetweenHits");
+        for(int i = 0; i < datSize; i++){
+            springBoxerDat.push_back(progNameAndDat(displProgName, generatedDat.maxDisplacement[i]));
+            springBoxerDat.push_back(progNameAndDat(timeProgName, generatedDat.timeBetweenHits[i]));
+            
+            std::span<progNameAndDat> spanOfDat(springBoxerDat.begin(), springBoxerDat.end());
+            Nucleus.logsManager.logDat(spanOfDat);
         }
     }
     
@@ -374,12 +430,129 @@ struct relationConstructionTester{
 }
 
 -(void)testBasketballArena{
-    for(int i = 0; i < 10000; i++){
+    std::string goalName = "distFromGoal";
+    std::string angleName = "angle";
+    std::string velName = "velocity";
+    for(int i = 0; i < 100; i++){
         Nucleus = blankNucleusCopy;
-        trackerTester::simulateBasketballArena(1);
+        progNamesAndTestDat results = trackerTester::simulateBasketballArena(1, goalName, angleName, velName);
         exploringTestingGround_Tester::generateSyntheticAddonsAndCopyDatIntoTestSlots();
-        std::cout << "\nCurrentIteration: ";std::cout << i;
+        
+        using namespace SymEngine;
+        if(!Nucleus.ExpressionStorage.returnStoredMomenti().empty() && !(Nucleus.ExpressionStorage.returnStoredMomenti())[0].returnSpanOfExpressions().empty()){
+            auto& storage = Nucleus.ExpressionStorage;
+            map_basic_basic subsMap;
+            RCP<const Basic> exprForGoal = storage.returnExprForVar(results.progNames[0]);
+            auto freedSyms = free_symbols(*exprForGoal);
+            for(const auto& sym : freedSyms){
+                subsMap[sym] = storage.returnExprForVar(sym->__str__());
+            }
+            exprForGoal = exprForGoal->subs(subsMap);
+            
+            auto baseSymbols = free_symbols(*exprForGoal);
+            vec_basic syms;
+            bool containsAngleOnly = true;
+            for(const auto& baseSym : baseSymbols){if(Nucleus.coldStorage.returnUserAlottedName_givenSymbol(baseSym) == angleName){syms.push_back(baseSym);}}
+            for(const auto& baseSym : baseSymbols){if(Nucleus.coldStorage.returnUserAlottedName_givenSymbol(baseSym) == velName){
+                syms.push_back(baseSym);
+                if(syms.size() == 1){containsAngleOnly = false;}
+            }}
+            LambdaRealDoubleVisitor visitor;
+            visitor.init(syms, *exprForGoal);
+            
+            double squaredError = 0.0;
+            for(int k = 0; k < results.testDatGoal.size(); k++){
+                std::vector<double> initDat(syms.size());
+                if(syms.size() == 2){
+                    initDat[0] = results.testDatAngle[k];
+                    initDat[1] = results.testDatVel[k];
+                }else{
+                    initDat[0] = containsAngleOnly ? results.testDatAngle[k] : results.testDatVel[k];
+                }
+                
+                double error = (double)results.testDatGoal[k] - visitor.call(initDat);
+                squaredError += error * error;
+            }
+            
+            double RMSE = std::sqrt((squaredError / results.testDatGoal.size()));
+            std::cout << "\n\n\n" << "RMSE with random-gen'd test dat: " << RMSE << "\n\n\n";
+            
+            std::vector<std::vector<double>> inputVecs = {results.fittedAngleDat, results.fittedVelocityDat};
+            std::vector<double> feedbackVec = results.fittedGoalDistDat;
+            std::vector<std::vector<double>> actionsToTestWith = {results.testDatAngle, results.testDatVel};
+            std::vector<double> observedResultsToTestWith = results.testDatGoal;
+            
+            actionsToTestWith[0][0] = 0.785;
+            actionsToTestWith[1][0] = 20.0;
+            
+            double goalDistMin, goalDistMax;
+            goalDistMin = goalDistMax = observedResultsToTestWith[0];
+            for(const auto& dat : observedResultsToTestWith){
+                goalDistMin = std::min(goalDistMin, dat);
+                goalDistMax = std::max(goalDistMax, dat);
+            }
+            double rangeOfGoalDist = goalDistMax - goalDistMin;
+            
+            auto normalizeDat = [&](std::vector<double>& datToNormalize){
+                double min, max;
+                min = max = datToNormalize[0];
+                for(const auto& dat : datToNormalize){
+                    min = dat < min ? dat : min;
+                    max = dat > max ? dat : max;
+                }
+                
+                double range = max - min;
+                for(auto& pointToNormalize : datToNormalize){
+                    pointToNormalize = (2.0 * ((pointToNormalize - min)/range)) -1.0;
+                }
+            };
+            
+            for(auto& inputVec : inputVecs){
+                normalizeDat(inputVec);
+            }
+            normalizeDat(feedbackVec);
+            for(auto& derActionVec : actionsToTestWith){normalizeDat(derActionVec);}
+            normalizeDat(observedResultsToTestWith);
+            
+            neuralNetworkTester competitor;
+            auto predictions = competitor.returnModelPredictions(inputVecs, feedbackVec, actionsToTestWith, observedResultsToTestWith);
+            
+            double modelSquaredError = 0.0f;
+            for(int b = 0; b < observedResultsToTestWith.size(); b++){
+                double error = observedResultsToTestWith[b] - predictions[b];
+                modelSquaredError += error * error;
+            }
+            modelSquaredError /= observedResultsToTestWith.size();
+            double modelRMSE = std::sqrt(modelSquaredError) * (rangeOfGoalDist / 2.0);
+            
+            std::vector<double> idealizedDat = {0.785, 20.0};
+            double idealizedResult = visitor.call(idealizedDat);
+            double actual = motionCalculation::returnDistFromGoal(0.785, 20.0, 43.0, 1.0);
+            
+            double modelIdealizedPrediction = predictions[0];
+            
+            std::cout << "\n\n\n" << "RMSE OF NEURAL NETWORK: " << modelRMSE << "\n\n\n";
+            if(std::abs(modelIdealizedPrediction - idealizedResult) < 0.1 * (std::abs(modelIdealizedPrediction - idealizedResult))){
+                std::cout << "DAMN! THATS A GOOD RESULT. AMETHYNE RESULT: " << idealizedResult - modelIdealizedPrediction << "NN RESULT : " << modelIdealizedPrediction - idealizedResult;
+                std::cout.flush();
+                std::string e;
+                std::cin >> e;
+            }
+        }
+        
+        std::cout << "\nCurrentIteration: " << i;
     }
+    Nucleus = blankNucleusCopy;
+}
+
+-(void)testSpringBoxer{
+    for(int i = 0; i < 1000000; i++){
+        Nucleus = blankNucleusCopy;
+        trackerTester::simulateSpringBoxer();
+        exploringTestingGround_Tester::generateSyntheticAddonsAndCopyDatIntoTestSlots();
+        std::cout << "\nCurrentIteration: " << i;
+    }
+    Nucleus = blankNucleusCopy;
 }
 
 -(void)testAddonGen{

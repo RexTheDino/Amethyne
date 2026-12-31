@@ -44,6 +44,8 @@
 		EF2545E430A78B4800426F13 /* Dispatcher.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EF2545E230A78B4800426F13 /* Dispatcher.hpp */; };
 		EF2545E630A7ABD300426F13 /* Commander.mm in Sources */ = {isa = PBXBuildFile; fileRef = EF2545E530A7ABD300426F13 /* Commander.mm */; };
 		EF2545E830A7AC7E00426F13 /* Commander_Header.h in Headers */ = {isa = PBXBuildFile; fileRef = EF2545E730A7AC7E00426F13 /* Commander_Header.h */; };
+		EF40325E30DE4498009BA57C /* MLPACK_TESTER.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EF40325C30DE4498009BA57C /* MLPACK_TESTER.cpp */; };
+		EF40325F30DE4498009BA57C /* MLPACK_TESTER.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EF40325D30DE4498009BA57C /* MLPACK_TESTER.hpp */; };
 		EF49D1FC30A2FB6F00E63E9D /* Transfer_Manager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EF49D1FA30A2FB6F00E63E9D /* Transfer_Manager.cpp */; };
 		EF49D1FD30A2FB6F00E63E9D /* Transfer_Manager.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EF49D1FB30A2FB6F00E63E9D /* Transfer_Manager.hpp */; };
 		EF51199C309FAA960072B851 /* Heirarchial_Storage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EF51199A309FAA960072B851 /* Heirarchial_Storage.cpp */; };
@@ -58,6 +60,9 @@
 		EFA3809630B2DC800055F820 /* Basketball_Launch.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EFA3809430B2DC800055F820 /* Basketball_Launch.hpp */; };
 		EFBB8CB530A84F9A00528F5E /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EFBB8CB430A84F9A00528F5E /* Accelerate.framework */; };
 		EFBB8CB730A850B300528F5E /* libflint.24.0.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = EFBB8CB630A850B300528F5E /* libflint.24.0.dylib */; };
+		EFE285F630DB0EFE001B3AE5 /* Goal_Solver_Logic.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EFE285F530DB0EFE001B3AE5 /* Goal_Solver_Logic.cpp */; };
+		EFE285FA30DC807E001B3AE5 /* Spring-boxing_LOGIC.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EFE285F830DC807E001B3AE5 /* Spring-boxing_LOGIC.cpp */; };
+		EFE285FB30DC807E001B3AE5 /* Spring-boxing_LOGIC.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EFE285F930DC807E001B3AE5 /* Spring-boxing_LOGIC.hpp */; };
 		EFE5A3A830A3FC8E004B0708 /* Accelerate_initialization_data.h in Headers */ = {isa = PBXBuildFile; fileRef = EFE5A3A730A3FC8E004B0708 /* Accelerate_initialization_data.h */; };
 		EFE5A3B030A45445004B0708 /* Data_logs.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EFE5A3AE30A45445004B0708 /* Data_logs.cpp */; };
 		EFE5A3B130A45445004B0708 /* Data_logs.hpp in Headers */ = {isa = PBXBuildFile; fileRef = EFE5A3AF30A45445004B0708 /* Data_logs.hpp */; };
@@ -122,6 +127,8 @@
 		EF2545E530A7ABD300426F13 /* Commander.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Commander.mm; sourceTree = "<group>"; };
 		EF2545E730A7AC7E00426F13 /* Commander_Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Commander_Header.h; sourceTree = "<group>"; };
 		EF26206E3097D982006C94A4 /* Relations_Header.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Relations_Header.hpp; sourceTree = "<group>"; };
+		EF40325C30DE4498009BA57C /* MLPACK_TESTER.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MLPACK_TESTER.cpp; sourceTree = "<group>"; };
+		EF40325D30DE4498009BA57C /* MLPACK_TESTER.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = MLPACK_TESTER.hpp; sourceTree = "<group>"; };
 		EF49D1FA30A2FB6F00E63E9D /* Transfer_Manager.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Transfer_Manager.cpp; sourceTree = "<group>"; };
 		EF49D1FB30A2FB6F00E63E9D /* Transfer_Manager.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Transfer_Manager.hpp; sourceTree = "<group>"; };
 		EF51199A309FAA960072B851 /* Heirarchial_Storage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Heirarchial_Storage.cpp; sourceTree = "<group>"; };
@@ -138,6 +145,9 @@
 		EFBB8CB630A850B300528F5E /* libflint.24.0.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; name = libflint.24.0.dylib; path = ../../../../../usr/local/Cellar/flint/3.6.0/lib/libflint.24.0.dylib; sourceTree = "<group>"; };
 		EFD1543A30ABB5E10064C7EB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		EFE285F430D9F36D001B3AE5 /* Goal_solver_Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Goal_solver_Header.h; sourceTree = "<group>"; };
+		EFE285F530DB0EFE001B3AE5 /* Goal_Solver_Logic.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Goal_Solver_Logic.cpp; sourceTree = "<group>"; };
+		EFE285F830DC807E001B3AE5 /* Spring-boxing_LOGIC.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "Spring-boxing_LOGIC.cpp"; sourceTree = "<group>"; };
+		EFE285F930DC807E001B3AE5 /* Spring-boxing_LOGIC.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = "Spring-boxing_LOGIC.hpp"; sourceTree = "<group>"; };
 		EFE5A3A730A3FC8E004B0708 /* Accelerate_initialization_data.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Accelerate_initialization_data.h; sourceTree = "<group>"; };
 		EFE5A3AE30A45445004B0708 /* Data_logs.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Data_logs.cpp; sourceTree = "<group>"; };
 		EFE5A3AF30A45445004B0708 /* Data_logs.hpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.h; path = Data_logs.hpp; sourceTree = "<group>"; };
@@ -383,8 +393,18 @@
 			isa = PBXGroup;
 			children = (
 				EFE285F430D9F36D001B3AE5 /* Goal_solver_Header.h */,
+				EFE285F530DB0EFE001B3AE5 /* Goal_Solver_Logic.cpp */,
 			);
 			path = Goal_solver;
+			sourceTree = "<group>";
+		};
+		EFE285F730DC8057001B3AE5 /* Spring-boxing_TEST */ = {
+			isa = PBXGroup;
+			children = (
+				EFE285F830DC807E001B3AE5 /* Spring-boxing_LOGIC.cpp */,
+				EFE285F930DC807E001B3AE5 /* Spring-boxing_LOGIC.hpp */,
+			);
+			path = "Spring-boxing_TEST";
 			sourceTree = "<group>";
 		};
 		EFE5A3AD30A45334004B0708 /* Logs */ = {
@@ -399,6 +419,9 @@
 		EFF46A293093D6F500B2A8B0 = {
 			isa = PBXGroup;
 			children = (
+				EF40325C30DE4498009BA57C /* MLPACK_TESTER.cpp */,
+				EF40325D30DE4498009BA57C /* MLPACK_TESTER.hpp */,
+				EFE285F730DC8057001B3AE5 /* Spring-boxing_TEST */,
 				EFA3809230B2DC3D0055F820 /* Basketball_launch_TEST */,
 				EF1DB453309A7FBF00C6443C /* Global */,
 				EF2545E030A78B2B00426F13 /* Metal Dispatch */,
@@ -440,6 +463,7 @@
 				EF1DB450309A7EF000C6443C /* Authentic_Vars_Creation.hpp in Headers */,
 				EF2545DF30A6F66A00426F13 /* TestStorage_Status_logic.hpp in Headers */,
 				EF1DB46F309D34E100C6443C /* Symbolic_representation_logic.hpp in Headers */,
+				EF40325F30DE4498009BA57C /* MLPACK_TESTER.hpp in Headers */,
 				EF1DB45C309A8F7600C6443C /* Var_Storage.hpp in Headers */,
 				EF1DB457309A7FF800C6443C /* Base_types.hpp in Headers */,
 				EF5119A2309FD3600072B851 /* Equation_Form_Converter.hpp in Headers */,
@@ -448,6 +472,7 @@
 				EF1DB44B30999F0800C6443C /* Variable_Gen_Header.hpp in Headers */,
 				EFE5A3A830A3FC8E004B0708 /* Accelerate_initialization_data.h in Headers */,
 				EF1DB43F30993C3B00C6443C /* AbsMin_Tester_Header.h in Headers */,
+				EFE285FB30DC807E001B3AE5 /* Spring-boxing_LOGIC.hpp in Headers */,
 				EF2545D930A5922300426F13 /* SynthAddon_gen.hpp in Headers */,
 				EFE5A3B130A45445004B0708 /* Data_logs.hpp in Headers */,
 			);
@@ -555,6 +580,8 @@
 				EF1DB44F309A7EF000C6443C /* Authentic_Vars_Creation.cpp in Sources */,
 				EF1DB46E309D34E100C6443C /* Symbolic_representation_logic.cpp in Sources */,
 				EF2545DE30A6F66A00426F13 /* TestStorage_Status_logic.cpp in Sources */,
+				EF40325E30DE4498009BA57C /* MLPACK_TESTER.cpp in Sources */,
+				EFE285FA30DC807E001B3AE5 /* Spring-boxing_LOGIC.cpp in Sources */,
 				EF1DB4163097DCA400C6443C /* Relations_Logic.cpp in Sources */,
 				EFA3809530B2DC800055F820 /* Basketball_Launch.cpp in Sources */,
 				EF1DB43B309935BD00C6443C /* Absolute_Minimum.metal in Sources */,
@@ -565,6 +592,7 @@
 				EF1DB467309B0F6300C6443C /* Synthetics_preprocessing.metal in Sources */,
 				EF2545E630A7ABD300426F13 /* Commander.mm in Sources */,
 				EF5119A430A12CC60072B851 /* Bernstein_Coefficients.metal in Sources */,
+				EFE285F630DB0EFE001B3AE5 /* Goal_Solver_Logic.cpp in Sources */,
 				EF1DB456309A7FF800C6443C /* Base_types.cpp in Sources */,
 				EF78404130A53B8A006CB5E0 /* Accelerate_Init_Logic.cpp in Sources */,
 				EF1DB45B309A8F7600C6443C /* Var_Storage.cpp in Sources */,
@@ -621,6 +649,7 @@
 					"-lflint",
 					"-lsymengine",
 					"-lmpfr",
+					"-larmadillo",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = RexTheDinoINC.RelationshipClassTesting;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -657,6 +686,7 @@
 					"-lflint",
 					"-lsymengine",
 					"-lmpfr",
+					"-larmadillo",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = RexTheDinoINC.RelationshipClassTesting;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -732,6 +762,10 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
+				OTHER_LDFLAGS = (
+					"-larmadillo",
+					"-lsymengine",
+				);
 				SDKROOT = macosx;
 				SYSTEM_HEADER_SEARCH_PATHS = "";
 			};
@@ -797,6 +831,10 @@
 				MACOSX_DEPLOYMENT_TARGET = 12.7;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				OTHER_LDFLAGS = (
+					"-larmadillo",
+					"-lsymengine",
+				);
 				SDKROOT = macosx;
 				SYSTEM_HEADER_SEARCH_PATHS = "";
 			};
@@ -817,6 +855,10 @@
 					"$(OTHER_CFLAGS)",
 					"-I/usr/local/include",
 				);
+				OTHER_LDFLAGS = (
+					"-larmadillo",
+					"-lsymengine",
+				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 			};
@@ -836,6 +878,10 @@
 				OTHER_CPLUSPLUSFLAGS = (
 					"$(OTHER_CFLAGS)",
 					"-I/usr/local/include",
+				);
+				OTHER_LDFLAGS = (
+					"-larmadillo",
+					"-lsymengine",
 				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
